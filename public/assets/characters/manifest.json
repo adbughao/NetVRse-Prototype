@@ -1,0 +1,354 @@
+[
+  {
+    "name": "Pip",
+    "role": "Frame Courier",
+    "color": "#f0a448",
+    "skin": "#c98158",
+    "hair": "#55362d",
+    "asset": "AS32-001",
+    "symbol": "MAC",
+    "id": "PIP",
+    "portraits": [
+      {
+        "emotion": "neutral",
+        "path": "pip-neutral.svg"
+      },
+      {
+        "emotion": "cheerful",
+        "path": "pip-cheerful.svg"
+      },
+      {
+        "emotion": "concerned",
+        "path": "pip-concerned.svg"
+      },
+      {
+        "emotion": "surprised",
+        "path": "pip-surprised.svg"
+      },
+      {
+        "emotion": "tired",
+        "path": "pip-tired.svg"
+      }
+    ]
+  },
+  {
+    "name": "Kori",
+    "role": "Packet Courier",
+    "color": "#559fed",
+    "skin": "#b17454",
+    "hair": "#182b43",
+    "asset": "AS32-002",
+    "symbol": "IP",
+    "id": "KORI",
+    "portraits": [
+      {
+        "emotion": "neutral",
+        "path": "kori-neutral.svg"
+      },
+      {
+        "emotion": "cheerful",
+        "path": "kori-cheerful.svg"
+      },
+      {
+        "emotion": "concerned",
+        "path": "kori-concerned.svg"
+      },
+      {
+        "emotion": "surprised",
+        "path": "kori-surprised.svg"
+      },
+      {
+        "emotion": "tired",
+        "path": "kori-tired.svg"
+      }
+    ]
+  },
+  {
+    "name": "Swi",
+    "role": "Switch Operator",
+    "color": "#63bcb2",
+    "skin": "#cba184",
+    "hair": "#434d56",
+    "asset": "AS32-003",
+    "symbol": "↔",
+    "id": "SWI",
+    "portraits": [
+      {
+        "emotion": "neutral",
+        "path": "swi-neutral.svg"
+      },
+      {
+        "emotion": "cheerful",
+        "path": "swi-cheerful.svg"
+      },
+      {
+        "emotion": "concerned",
+        "path": "swi-concerned.svg"
+      },
+      {
+        "emotion": "surprised",
+        "path": "swi-surprised.svg"
+      },
+      {
+        "emotion": "tired",
+        "path": "swi-tired.svg"
+      }
+    ]
+  },
+  {
+    "name": "Roux",
+    "role": "Router Navigator",
+    "color": "#657da8",
+    "skin": "#8c5e45",
+    "hair": "#233140",
+    "asset": "AS32-004",
+    "symbol": "N",
+    "id": "ROUX",
+    "portraits": [
+      {
+        "emotion": "neutral",
+        "path": "roux-neutral.svg"
+      },
+      {
+        "emotion": "cheerful",
+        "path": "roux-cheerful.svg"
+      },
+      {
+        "emotion": "concerned",
+        "path": "roux-concerned.svg"
+      },
+      {
+        "emotion": "surprised",
+        "path": "roux-surprised.svg"
+      },
+      {
+        "emotion": "tired",
+        "path": "roux-tired.svg"
+      }
+    ]
+  },
+  {
+    "name": "Dotti",
+    "role": "DHCP Registrar",
+    "color": "#99c977",
+    "skin": "#e1ad88",
+    "hair": "#754b38",
+    "asset": "AS32-005",
+    "symbol": "+",
+    "id": "DOTTI",
+    "portraits": [
+      {
+        "emotion": "neutral",
+        "path": "dotti-neutral.svg"
+      },
+      {
+        "emotion": "cheerful",
+        "path": "dotti-cheerful.svg"
+      },
+      {
+        "emotion": "concerned",
+        "path": "dotti-concerned.svg"
+      },
+      {
+        "emotion": "surprised",
+        "path": "dotti-surprised.svg"
+      },
+      {
+        "emotion": "tired",
+        "path": "dotti-tired.svg"
+      }
+    ]
+  },
+  {
+    "name": "Mira",
+    "role": "DNS Name Keeper",
+    "color": "#b59adf",
+    "skin": "#b77c65",
+    "hair": "#3b284f",
+    "asset": "AS32-006",
+    "symbol": "A",
+    "id": "MIRA",
+    "portraits": [
+      {
+        "emotion": "neutral",
+        "path": "mira-neutral.svg"
+      },
+      {
+        "emotion": "cheerful",
+        "path": "mira-cheerful.svg"
+      },
+      {
+        "emotion": "concerned",
+        "path": "mira-concerned.svg"
+      },
+      {
+        "emotion": "surprised",
+        "path": "mira-surprised.svg"
+      },
+      {
+        "emotion": "tired",
+        "path": "mira-tired.svg"
+      }
+    ]
+  },
+  {
+    "name": "Cael",
+    "role": "Network Engineer",
+    "color": "#d4c6a1",
+    "skin": "#bb8a70",
+    "hair": "#303b48",
+    "asset": "AS32-007",
+    "symbol": "◇",
+    "id": "CAEL",
+    "portraits": [
+      {
+        "emotion": "neutral",
+        "path": "cael-neutral.svg"
+      },
+      {
+        "emotion": "cheerful",
+        "path": "cael-cheerful.svg"
+      },
+      {
+        "emotion": "concerned",
+        "path": "cael-concerned.svg"
+      },
+      {
+        "emotion": "surprised",
+        "path": "cael-surprised.svg"
+      },
+      {
+        "emotion": "tired",
+        "path": "cael-tired.svg"
+      }
+    ]
+  },
+  {
+    "name": "Shade",
+    "role": "Unknown",
+    "color": "#74668f",
+    "skin": "#545967",
+    "hair": "#242431",
+    "asset": "AS32-007-SHADE",
+    "symbol": "◇",
+    "id": "SHADE",
+    "portraits": [
+      {
+        "emotion": "neutral",
+        "path": "shade-neutral.svg"
+      },
+      {
+        "emotion": "cheerful",
+        "path": "shade-cheerful.svg"
+      },
+      {
+        "emotion": "concerned",
+        "path": "shade-concerned.svg"
+      },
+      {
+        "emotion": "surprised",
+        "path": "shade-surprised.svg"
+      },
+      {
+        "emotion": "tired",
+        "path": "shade-tired.svg"
+      }
+    ]
+  },
+  {
+    "name": "SIGNAL",
+    "role": "Private system interface",
+    "color": "#8de5d9",
+    "skin": "#8de5d9",
+    "hair": "#15383b",
+    "asset": "SIGNAL",
+    "symbol": "✧",
+    "id": "SIGNAL",
+    "portraits": [
+      {
+        "emotion": "neutral",
+        "path": "signal-neutral.svg"
+      },
+      {
+        "emotion": "cheerful",
+        "path": "signal-cheerful.svg"
+      },
+      {
+        "emotion": "concerned",
+        "path": "signal-concerned.svg"
+      },
+      {
+        "emotion": "surprised",
+        "path": "signal-surprised.svg"
+      },
+      {
+        "emotion": "tired",
+        "path": "signal-tired.svg"
+      }
+    ]
+  },
+  {
+    "name": "Professor",
+    "role": "University",
+    "color": "#b9af98",
+    "skin": "#b38a6a",
+    "hair": "#99958c",
+    "asset": "PROFESSOR",
+    "symbol": "U",
+    "id": "PROFESSOR",
+    "portraits": [
+      {
+        "emotion": "neutral",
+        "path": "professor-neutral.svg"
+      },
+      {
+        "emotion": "cheerful",
+        "path": "professor-cheerful.svg"
+      },
+      {
+        "emotion": "concerned",
+        "path": "professor-concerned.svg"
+      },
+      {
+        "emotion": "surprised",
+        "path": "professor-surprised.svg"
+      },
+      {
+        "emotion": "tired",
+        "path": "professor-tired.svg"
+      }
+    ]
+  },
+  {
+    "name": "You",
+    "role": "The Unassigned",
+    "color": "#b5c7ce",
+    "skin": "#c99778",
+    "hair": "#353334",
+    "asset": "STUDENT",
+    "symbol": "?",
+    "id": "STUDENT",
+    "portraits": [
+      {
+        "emotion": "neutral",
+        "path": "student-neutral.svg"
+      },
+      {
+        "emotion": "cheerful",
+        "path": "student-cheerful.svg"
+      },
+      {
+        "emotion": "concerned",
+        "path": "student-concerned.svg"
+      },
+      {
+        "emotion": "surprised",
+        "path": "student-surprised.svg"
+      },
+      {
+        "emotion": "tired",
+        "path": "student-tired.svg"
+      }
+    ]
+  }
+]

@@ -1,0 +1,43 @@
+import { test, expect } from '@playwright/test';
+test('tools stay open, focus without duplication, drag, resize, minimize and recover after viewport change', async ({
+  page,
+}) => {
+  await page.addInitScript(() => localStorage.setItem('netvrse-new-safety', 'yes'));
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Freeplay sandbox' }).click();
+  await page.getByRole('button', { name: 'Tool Tablet', exact: true }).click();
+  const tablet = page.getByRole('region', { name: 'Tool Tablet', exact: true });
+  await tablet.getByRole('button', { name: /Conversations Every/ }).click();
+  const history = page.getByRole('region', { name: 'Dialogue History', exact: true });
+  await expect(history).toBeVisible();
+  await expect(tablet).toBeAttached();
+  await page.getByRole('button', { name: 'Focus Tool Tablet', exact: true }).click();
+  await tablet.getByRole('button', { name: /Conversations Every/ }).click();
+  await expect(history).toHaveCount(1);
+  const start = await history.boundingBox();
+  await history.locator('header h2').hover();
+  await page.mouse.down();
+  await page.mouse.move(start!.x + 100, start!.y + 50, { steps: 6 });
+  await page.mouse.up();
+  const moved = await history.boundingBox();
+  expect(moved!.x).not.toBe(start!.x);
+  const handle = history.getByRole('separator', { name: 'Resize Dialogue History se', exact: true });
+  await handle.hover();
+  await page.mouse.down();
+  await page.mouse.move(moved!.x + moved!.width + 50, moved!.y + moved!.height + 35, { steps: 6 });
+  await page.mouse.up();
+  expect((await history.boundingBox())!.width).toBeGreaterThan(moved!.width);
+  await history.getByRole('button', { name: 'Minimize Dialogue History', exact: true }).click();
+  await expect(history).toHaveCount(0);
+  await page.getByRole('button', { name: 'Restore Dialogue History', exact: true }).click();
+  await expect(history).toBeVisible();
+  await page.setViewportSize({ width: 1000, height: 720 });
+  const rect = await history.boundingBox();
+  expect(rect!.x).toBeGreaterThanOrEqual(0);
+  expect(rect!.y).toBeGreaterThanOrEqual(0);
+  expect(rect!.x + rect!.width).toBeLessThanOrEqual(1000);
+  expect(rect!.y + rect!.height).toBeLessThanOrEqual(720);
+  await history.getByRole('button', { name: 'Close panel', exact: true }).click();
+  await expect(history).toHaveCount(0);
+  await expect(tablet).toBeVisible();
+});

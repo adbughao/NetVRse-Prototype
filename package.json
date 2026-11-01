@@ -1,0 +1,44 @@
+{
+  "name": "netvrse-the-unassigned",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1 --port 5175",
+    "build": "tsc -b && vite build",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:e2e": "playwright test",
+    "lint": "eslint src",
+    "extract": "node scripts/extract-gdd.mjs",
+    "assets": "node scripts/export-portraits.mjs && node scripts/export-models.mjs",
+    "validate:content": "node scripts/validate-content.mjs",
+    "preview": "vite preview --host 127.0.0.1 --port 5176",
+    "format": "prettier --write src scripts/*.mjs tests *.ts *.js"
+  },
+  "dependencies": {
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "three": "^0.180.0",
+    "@react-three/fiber": "^9.4.0",
+    "@react-three/drei": "^10.7.0",
+    "zustand": "^5.0.8",
+    "zod": "^4.1.12"
+  },
+  "devDependencies": {
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "@types/three": "^0.180.0",
+    "@vitejs/plugin-react": "^5.0.4",
+    "vite": "^7.1.12",
+    "typescript": "~5.9.3",
+    "vitest": "^3.2.4",
+    "@playwright/test": "^1.56.1",
+    "exceljs": "^4.4.0",
+    "eslint": "^9.38.0",
+    "typescript-eslint": "^8.46.2",
+    "tailwindcss": "^4.1.16",
+    "@tailwindcss/vite": "^4.1.16",
+    "prettier": "^3.6.2"
+  }
+}
