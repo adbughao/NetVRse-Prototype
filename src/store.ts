@@ -1,4 +1,12 @@
 import { useWindows } from './windows';
+import { taskHint, teachingHint } from './engine/taskHints';
+import {
+  teachingActive,
+  advanceTeaching,
+  currentTeaching,
+  teachingCompletionFlag,
+} from './engine/teachingConversation';
+import { useTeachingDemo, demonstrationEvent } from './engine/teachingDemo';
 import {
   destination,
   revelation,
@@ -18,13 +26,14 @@ import { useOpening, transition, toolsAvailable } from './opening';
 import { create } from 'zustand';
 import { z } from 'zod';
 import story from './content/story.json';
-import { clone, device, attach, type Network, type End, type Device } from './engine/network';
+import { clone, device, attach, linkUp, type Network, type End, type Device } from './engine/network';
 import { makeScenario } from './engine/scenarios';
 import { checks, score } from './engine/gameplay';
 import { execute, freshConsole, type ConsoleState } from './engine/cli';
 import { parseSave } from './engine/save';
 import { dialogueGate } from './engine/storyGates';
 export type Panel =
+  | 'journey'
   | 'tablet'
   | 'signal'
   | 'device'
@@ -72,6 +81,7 @@ const settings = (() => {
   }
 })();
 export interface Game {
+  teachingPreview?: boolean;
   journey: { phase: Phase; location: Location; pending: string | null; storyDone: string[] };
   attemptActive: boolean;
   attempts: Record<string, { points: number; stars: number; mistakes: number; hints: number }>;
@@ -79,6 +89,8 @@ export interface Game {
   enterTraining: () => void;
   returnToStory: () => void;
   beginAttempt: () => void;
+  retryAttempt: () => void;
+  repeatTeaching: () => void;
   mistake: () => void;
 
   screen: 'menu' | 'game' | 'safety';
@@ -123,7 +135,7 @@ export interface Game {
   snap: (end: End) => void;
   detach: (id: string, side: 'a' | 'b') => void;
   command: (input: string) => void;
-  hint: () => void;
+  hint: (rung?: number, task?: string) => void;
   save: () => void;
   persist: () => void;
   load: (mode?: Mode) => void;
@@ -165,6 +177,7 @@ export const useGame = create<Game>((set, get) => ({
   resultShown: false,
   cameraAction: { id: 0, kind: '' },
   start: (mode, level = 'L00', empty = false) => {
+    useTeachingDemo.getState().cancel();
     if (
       mode === 'student' &&
       level !== 'L00' &&
@@ -218,6 +231,7 @@ export const useGame = create<Game>((set, get) => ({
       }
     }
     useOpening.setState({ fade: false, busy: false, tunnel: false, system: '', named: mode !== 'student' });
+    useWindows.getState().closeForTravel();
     set({
       screen: localStorage.getItem('netvrse-new-safety') ? 'game' : 'safety',
       journey: {
@@ -227,6 +241,12 @@ export const useGame = create<Game>((set, get) => ({
         storyDone: get().journey.storyDone,
       },
       attemptActive: false,
+      teachingPreview: mode === 'professor',
+      flags: get().flags.filter(
+        (f) =>
+          (mode !== 'professor' || f !== teachingCompletionFlag(level)) &&
+          (level !== 'L01' || f !== 'L01_GUIDED_COMPLETE'),
+      ),
       mode,
       level,
       scene: mode === 'student' && level === 'L00' ? 'P2-S001' : firstScene(level),
@@ -307,6 +327,25 @@ export const useGame = create<Game>((set, get) => ({
     });
   },
   next: () => {
+    if (useTeachingDemo.getState().active) {
+      useTeachingDemo.getState().next();
+      return;
+    }
+    if (teachingActive(get()) && !get().events.includes(demonstrationEvent(get().level))) {
+      set({
+        dialogue: true,
+        notice:
+          'First watch SIGNAL demonstrate the real solution. Then restore the practice network and repeat the actions yourself.',
+      });
+      return;
+    }
+    if (teachingActive(get())) {
+      if (advanceTeaching(get())) {
+        set({ flags: [...new Set([...get().flags, teachingCompletionFlag(get().level)])] });
+        get().persist();
+      } else if (currentTeaching(get())) set({ notice: currentTeaching(get())!.action });
+      return;
+    }
     const s = get(),
       rows = sceneRows(s.scene, s.journey.phase);
     if (useOpening.getState().busy) return;
@@ -431,6 +470,7 @@ export const useGame = create<Game>((set, get) => ({
       return;
     }
     set({ dialogue: true });
+    if (typeof window !== 'undefined') window.dispatchEvent(new Event('netvrse-focus-dialogue'));
     get().event('dialogue-restore');
   },
   enterScene: (id) => {
@@ -443,8 +483,14 @@ export const useGame = create<Game>((set, get) => ({
       get().journey.phase !== 'reveal'
     )
       return;
+    if (get().mode === 'professor') {
+      useTeachingDemo.getState().cancel();
+      // A scene jump previews authored story; entering a chapter starts its teaching lesson.
+      set({ teachingPreview: false });
+    }
     if (record && /Scored DIY/i.test(record.title) && get().journey.phase === 'training')
       get().beginAttempt();
+    if (get().scene !== id) useWindows.getState().closeForTravel();
     set({ scene: id, line: 0, dialogue: true, panel: null });
     get().talk(id);
   },
@@ -460,8 +506,16 @@ export const useGame = create<Game>((set, get) => ({
     const s = get();
     s.event('port');
     if (!s.held) {
+      s.event(`port-inspected:${end.device}:${end.port}`);
       s.select(end.device);
-      set({ notice: `${end.device} / ${end.port}. Take a cable from Inventory to connect this socket.` });
+      const cable = s.network.cables.find((c) =>
+        [c.a, c.b].some((e) => e?.device === end.device && e.port === end.port),
+      );
+      set({
+        notice: cable
+          ? `${end.device} / ${end.port}: ${linkUp(s.network, cable) ? 'LINK UP' : 'LINK DOWN'} via ${cable.id}. Inspect both endpoints in Link Inspector.`
+          : `${end.device} / ${end.port}. Take a cable from Inventory to connect this socket.`,
+      });
       return;
     }
     let error: string | null = null;
@@ -517,25 +571,33 @@ export const useGame = create<Game>((set, get) => ({
     if (input.trim() === 'hostname') s.event('hostname');
     if (/^(ping|tracert|traceroute) /i.test(input) && successfulTest) s.event('network-test');
   },
-  hint: () => {
+  hint: (requestedRung, task) => {
     if (!toolsAvailable(get().mode, get().scene, get().line)) return;
     const s = get(),
-      rung = Math.min(3, s.hints.length + 1);
-    const hint = story.hints.find((h) => h.level === s.level && h.rung === rung);
+      rung =
+        typeof requestedRung === 'number'
+          ? Math.max(1, Math.min(3, requestedRung))
+          : Math.min(3, s.hints.length + 1);
+    const hint = taskHint(s.level, s.network, s.events, s.report, rung, task);
     set({
       hints:
         s.level === 'L00' || !s.attemptActive || s.mode !== 'student' || s.journey.phase !== 'training'
           ? s.hints
           : [...s.hints, rung],
       notice:
-        hint?.text || 'Use the highlighted workstation. Open the Tool Tablet to inspect links and controls.',
+        teachingActive(s) && (!task || task === 'teaching-step') && currentTeaching(s)
+          ? teachingHint(currentTeaching(s)!, rung).text
+          : hint.text,
       panel: 'signal',
     });
     s.event('hint');
+    useWindows.getState().open('work');
   },
   persist: () => {
+    if (useTeachingDemo.getState().active) return;
     const s = get();
     const data = {
+      teachingPreview: s.mode === 'professor' && !!s.teachingPreview,
       journey: s.journey,
       attemptActive: s.attemptActive,
       attempts: s.attempts,
@@ -569,17 +631,22 @@ export const useGame = create<Game>((set, get) => ({
     set({ notice: 'Checkpoint saved on this browser.' });
   },
   load: (mode = 'student') => {
+    useTeachingDemo.getState().cancel();
     try {
       const data = JSON.parse(localStorage.getItem(`netvrse-new-save-${mode}`) || 'null');
       const validated = parseSave(data);
       if (!story.levels.some((l) => l.id === validated.level) && mode !== 'freeplay') throw Error();
       const journey = validated.journey || legacyJourney(validated);
+      useWindows.getState().closeForTravel();
       set({
         ...validated,
         journey,
         attemptActive: validated.attemptActive ?? false,
         attempts: validated.attempts || {},
         screen: 'game',
+        teachingPreview:
+          mode === 'professor' &&
+          (validated.teachingPreview ?? (!validated.attemptActive && journey.phase === 'training')),
         panel: journey.phase === 'completion' || journey.phase === 'invitation' ? 'signal' : null,
         dialogue:
           mode !== 'freeplay' &&
@@ -589,6 +656,30 @@ export const useGame = create<Game>((set, get) => ({
         resultShown: journey.phase === 'completion',
         notice: 'Checkpoint restored.',
       });
+      if (
+        mode === 'student' &&
+        validated.level === 'L01' &&
+        journey.phase === 'training' &&
+        !validated.flags.includes(teachingCompletionFlag('L01')) &&
+        (validated.attemptActive || validated.flags.includes('L01_GUIDED_COMPLETE'))
+      ) {
+        if (!localStorage.getItem('netvrse-before-l01-lab2'))
+          localStorage.setItem('netvrse-before-l01-lab2', JSON.stringify(data));
+        set({
+          attemptActive: false,
+          network: makeScenario('L01'),
+          console: {},
+          events: [],
+          hints: [],
+          invalid: 0,
+          report: '',
+          dialogue: true,
+          resultShown: false,
+          flags: get().flags.filter((f) => f !== 'L01_GUIDED_COMPLETE'),
+          notice:
+            'L01 hands-on lab v2 is ready. Your previous checkpoint was backed up; best scores and story progress are preserved. Follow the new guided conversation first.',
+        });
+      }
       if (journey.phase === 'completion' || journey.phase === 'invitation')
         useWindows.getState().open('signal');
     } catch {
@@ -672,8 +763,75 @@ export const useGame = create<Game>((set, get) => ({
   },
   beginAttempt: () => {
     if (get().attemptActive || get().level === 'L00') return;
+    if (get().mode === 'student' || get().teachingPreview) {
+      if (!get().flags.includes(teachingCompletionFlag(get().level))) {
+        set({
+          dialogue: true,
+          notice: 'Complete the guided teaching conversation and its required practical actions before DIY.',
+        });
+        return;
+      }
+      set({
+        network: makeScenario(get().level),
+        console: {},
+        events: [],
+        held: null,
+        selected: '',
+        report: '',
+        resultShown: false,
+        dialogue: false,
+      });
+    }
     set({ attemptActive: true, hints: [], invalid: 0 });
+    if (get().mode === 'student' || get().teachingPreview) {
+      set({ panel: 'work' });
+      useWindows.getState().open('work');
+    }
     get().evaluate();
+    get().persist();
+  },
+  retryAttempt: () => {
+    const s = get();
+    if (
+      (s.mode !== 'student' && !s.teachingPreview) ||
+      s.level === 'L00' ||
+      !s.flags.includes(teachingCompletionFlag(s.level)) ||
+      !['training', 'completion'].includes(s.journey.phase)
+    )
+      return;
+    set({ attemptActive: false, resultShown: false, journey: { ...s.journey, phase: 'training' } });
+    get().beginAttempt();
+    get().persist();
+    get().open('work');
+  },
+  repeatTeaching: () => {
+    useTeachingDemo.getState().cancel();
+    const s = get();
+    if (
+      (s.mode !== 'student' && !s.teachingPreview) ||
+      s.level === 'L00' ||
+      !['training', 'completion'].includes(s.journey.phase)
+    )
+      return;
+    set({
+      network: makeScenario(s.level),
+      console: {},
+      events: [],
+      held: null,
+      selected: '',
+      report: '',
+      hints: [],
+      invalid: 0,
+      resultShown: false,
+      attemptActive: false,
+      dialogue: true,
+      flags: s.flags.filter(
+        (f) => f !== teachingCompletionFlag(s.level) && (s.level !== 'L01' || f !== 'L01_GUIDED_COMPLETE'),
+      ),
+      journey: { ...s.journey, phase: 'training' },
+      notice: 'Part 1 — Guided teaching. We will solve the full work order together, one action at a time.',
+    });
+    get().persist();
   },
   offer: (level) => {
     if (get().journey.phase === 'invitation' && get().journey.pending === level) {
@@ -695,6 +853,7 @@ export const useGame = create<Game>((set, get) => ({
     transition(() => {
       set({
         level,
+        flags: level === 'L01' ? get().flags.filter((f) => f !== 'L01_GUIDED_COMPLETE') : get().flags,
         network: makeScenario(level),
         console: {},
         events: [],
@@ -710,6 +869,8 @@ export const useGame = create<Game>((set, get) => ({
       });
       const scenes = story.scenes.filter((x) => x.chapter === level);
       get().enterScene(level === 'L00' ? scenes[0].id : scenes[1]?.id || scenes[0].id);
+      if (get().mode === 'professor')
+        set({ teachingPreview: true, flags: get().flags.filter((f) => f !== teachingCompletionFlag(level)) });
       get().persist();
     });
   },

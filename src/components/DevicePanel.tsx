@@ -1,5 +1,6 @@
 import { useWindows } from '../windows';
 import { useDemo } from '../engine/demo';
+import { useTeachingDemo } from '../engine/teachingDemo';
 import { PlacementPanel } from './PlacementPanel';
 import { WirelessSettings } from './Activities';
 import { useState, useEffect } from 'react';
@@ -28,12 +29,16 @@ export function DevicePanel({ deviceId, initialTab }: { deviceId?: string; initi
     [response, setResponse] = useState(''),
     [template, setTemplate] = useState('hostname'),
     [value, setValue] = useState('');
-  const demoLabel = useDemo((x) => x.label);
+  const professorLabel = useDemo((x) => x.label),
+    teachingDemo = useTeachingDemo();
+  const demoLabel = teachingDemo.active
+    ? teachingDemo.steps[Math.max(0, teachingDemo.index - 1)]?.label || ''
+    : professorLabel;
   useEffect(() => {
-    if (s.mode !== 'professor' || initialTab) return;
+    if ((s.mode !== 'professor' && !teachingDemo.active) || initialTab) return;
     if (/Configure/i.test(demoLabel)) setTab('config');
     else if (/http|records|pool|ssid|password/i.test(demoLabel)) setTab('services');
-  }, [demoLabel, s.mode]);
+  }, [demoLabel, s.mode, teachingDemo.active]);
   useEffect(() => {
     if (wm.drafts[id] !== undefined) setCommand(wm.drafts[id]);
   }, [wm.drafts[id]]);
@@ -83,6 +88,26 @@ export function DevicePanel({ deviceId, initialTab }: { deviceId?: string; initi
   };
   const cli = s.console[d.id] || freshConsole();
   const templates: Record<string, { syntax: string; mode: string; description: string }> = {
+    'show interfaces': {
+      syntax: 'show interfaces',
+      mode: 'Privileged EXEC',
+      description: 'Read current interface addresses and administrative status.',
+    },
+    'show running-config': {
+      syntax: 'show running-config',
+      mode: 'Privileged EXEC',
+      description: 'Inspect active settings; this does not save them.',
+    },
+    'show startup-config': {
+      syntax: 'show startup-config',
+      mode: 'Privileged EXEC',
+      description: 'Inspect whether configuration is saved and unchanged.',
+    },
+    'show mac address-table': {
+      syntax: 'show mac address-table',
+      mode: 'Privileged EXEC',
+      description: 'Inspect source MAC locations learned from real traffic.',
+    },
     enable: {
       syntax: 'enable',
       mode: 'User EXEC',
@@ -182,8 +207,9 @@ export function DevicePanel({ deviceId, initialTab }: { deviceId?: string; initi
             key={t}
             className={t === tab ? 'active' : ''}
             onClick={() => {
-              if (['terminal', 'generator'].includes(t)) wm.open('device', d.id, t);
-              else setTab(t);
+              setTab(t);
+              s.event(`device-tab:${d.id}:${t}`);
+              if (t === 'terminal') s.event(`terminal-open:${d.id}`);
             }}
           >
             {t}
@@ -271,7 +297,7 @@ export function DevicePanel({ deviceId, initialTab }: { deviceId?: string; initi
               s.mutate((n) => {
                 setResponse(requestLease(n, d.id).message);
               });
-              s.event('network-test');
+              s.event('lease-request');
             }}
           >
             Request DHCP lease
@@ -429,9 +455,28 @@ export function DevicePanel({ deviceId, initialTab }: { deviceId?: string; initi
                 });
               }}
             >
-              {Object.keys(templates).map((k) => (
-                <option key={k}>{k}</option>
-              ))}
+              {Object.keys(templates)
+                .filter(
+                  (k) =>
+                    s.level !== 'L01' ||
+                    [
+                      'enable',
+                      'configure terminal',
+                      'hostname',
+                      'enable secret',
+                      'end',
+                      'save',
+                      'ping',
+                      'tracert',
+                      'show interfaces',
+                      'show running-config',
+                      'show startup-config',
+                      'show mac address-table',
+                    ].includes(k),
+                )
+                .map((k) => (
+                  <option key={k}>{k}</option>
+                ))}
             </select>
           </label>
           <label>
@@ -447,12 +492,24 @@ export function DevicePanel({ deviceId, initialTab }: { deviceId?: string; initi
             />
           </label>
           <small>Required mode: {templates[template].mode}</small>
+          <p>
+            A parameter is the value you supply after a command keyword.{' '}
+            {template === 'hostname'
+              ? 'For hostname, enter the device name you want to assign.'
+              : template === 'enable secret'
+                ? 'For enable secret, enter the privileged-access password you want stored.'
+                : template === 'ping' || template === 'tracert'
+                  ? 'For this diagnostic, enter the destination IP address.'
+                  : 'Commands such as enable, configure terminal, end and save need no parameter in this generator.'}{' '}
+            Copy prepares the command; Execute performs it in the current mode.
+          </p>
           <p>{templates[template].description}</p>
           <pre>{templates[template].syntax}</pre>
           <button
             onClick={() => {
               useWindows.setState({ drafts: { ...wm.drafts, [id]: templates[template].syntax } });
-              wm.open('device', id, 'terminal');
+              s.event(`generator-copy:${d.id}:${templates[template].syntax}`);
+              setTab('terminal');
             }}
           >
             Copy to terminal
@@ -474,7 +531,11 @@ function PortEditor({ deviceId, port: p }: { deviceId: string; port: Port }) {
   const s = useGame();
   const [error, setError] = useState('');
   return (
-    <details>
+    <details
+      onToggle={(e) => {
+        if (e.currentTarget.open) s.event(`port-editor-open:${deviceId}:${p.id}`);
+      }}
+    >
       <summary>
         {p.id}{' '}
         <span>

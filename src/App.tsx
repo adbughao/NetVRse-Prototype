@@ -4,7 +4,17 @@ import { TravelOverlay } from './components/TravelOverlay';
 import { sceneRows } from './engine/storyFlow';
 import { JourneyPanel } from './components/JourneyPanel';
 import { DemoControls } from './components/DemoControls';
+import { NetworkJourney } from './components/NetworkJourney';
+import { SignalConcepts } from './components/SignalConcepts';
+import { TeachingConversation } from './components/TeachingConversation';
+import {
+  teachingActive,
+  currentTeaching,
+  teachingLines,
+  teachingCompletionFlag,
+} from './engine/teachingConversation';
 import { useDemo } from './engine/demo';
+import { useTeachingDemo, previewTeaching } from './engine/teachingDemo';
 import { useOpening, toolsAvailable } from './opening';
 import { OpeningUI, SignalConversation } from './components/OpeningUI';
 import { WindowFrame } from './components/WindowFrame';
@@ -20,6 +30,7 @@ import { checks, score } from './engine/gameplay';
 import { linkUp, getPort, getDevice, ping, clone } from './engine/network';
 import { makeScenario } from './engine/scenarios';
 const titles: Record<string, string> = {
+  journey: 'SIGNAL Network Journey',
   tablet: 'Tool Tablet',
   signal: 'SIGNAL System Window',
   device: 'Device Inspector',
@@ -38,6 +49,12 @@ const titles: Record<string, string> = {
   cast: 'Registry Directory',
 };
 const tools: { id: Panel; icon: string; title: string; description: string }[] = [
+  {
+    id: 'journey',
+    icon: '↔',
+    title: 'Network Journey',
+    description: 'Inspect real communication layer by layer',
+  },
   { id: 'work', icon: '▤', title: 'Work orders', description: 'Objectives and live checks' },
   { id: 'links', icon: '⌁', title: 'Link Inspector', description: 'Follow a physical connection' },
   { id: 'inventory', icon: '⊞', title: 'Inventory', description: 'Cables and equipment' },
@@ -49,6 +66,11 @@ const tools: { id: Panel; icon: string; title: string; description: string }[] =
 ];
 export default function App() {
   const s = useGame();
+  useEffect(() => {
+    const query = new URLSearchParams(window.location.search),
+      level = query.get('teaching-preview');
+    if (level) previewTeaching(level, query.get('practice') === '1');
+  }, []);
   useEffect(() => {
     const resize = () => {
       for (const w of useWindows.getState().items) useWindows.getState().update(w.id, visibleGeometry(w));
@@ -122,7 +144,9 @@ export default function App() {
           {s.notice && (
             <div className="notice" role="status">
               <span>✧</span>
-              {s.notice}
+              {s.notice.includes('\n')
+                ? `${s.notice.split('\n')[0]} — full instructions in Work Order Board.`
+                : s.notice}
               <button aria-label="Dismiss notification" onClick={() => useGame.setState({ notice: '' })}>
                 ×
               </button>
@@ -316,6 +340,7 @@ function HUD() {
         </button>
       </header>
       <aside className="quest-tracker">
+        {teachingActive(s) && <button onClick={s.restore}>Focus guided dialogue</button>}
         <div className="eyebrow">
           {s.mode === 'freeplay' ? 'YOUR WORKSHOP' : 'ACTIVE CHAPTER'}
           <span>{s.level}</span>
@@ -326,7 +351,9 @@ function HUD() {
             ? 'Place devices, configure a network, and experiment freely.'
             : s.scene.startsWith('P2')
               ? 'Find out where you are. Follow the story to the Training Grounds.'
-              : rows.find((c) => !c.pass)?.label || 'The network is restored.'}
+              : teachingActive(s)
+                ? currentTeaching(s)?.action
+                : rows.find((c) => !c.pass)?.label || 'The network is restored.'}
         </p>
         {s.mode !== 'freeplay' && (
           <>
@@ -382,6 +409,15 @@ function Dialogue() {
   const s = useGame(),
     rows = sceneRows(s.scene, s.journey.phase),
     line = rows[s.line];
+  if (
+    teachingActive(s) ||
+    ((s.mode === 'student' || s.teachingPreview) &&
+      s.level !== 'L00' &&
+      s.journey.phase === 'training' &&
+      !s.attemptActive &&
+      s.flags.includes(teachingCompletionFlag(s.level)))
+  )
+    return <TeachingConversation />;
   if (!line) return null;
   if (line.speaker === 'SIGNAL' || line.speaker === 'UNKNOWN SYSTEM VOICE')
     return <SignalConversation text={line.text} />;
@@ -440,7 +476,11 @@ function Dialogue() {
   );
 }
 function PanelWindow({ window: w }: { window: FloatingWindow }) {
-  const demo = useDemo();
+  const professorDemo = useDemo(),
+    lessonDemo = useTeachingDemo();
+  const demo = lessonDemo.active
+    ? { target: lessonDemo.steps[Math.max(0, lessonDemo.index - 1)]?.target }
+    : professorDemo;
   const s = useGame(),
     wm = useWindows();
   const active = Math.max(...wm.items.map((w) => w.z)) === w.z;
@@ -502,11 +542,36 @@ function PanelContent({
 }) {
   const s = useGame();
   switch (kind) {
+    case 'journey':
+      return <NetworkJourney />;
     case 'tablet':
       return (
         <>
           <p className="muted">Your field companion. Everything you need, one connection at a time.</p>
           <button onClick={() => useWindows.getState().reset()}>Reset Window Layout</button>
+          <label>
+            Device for standalone tools
+            <select value={s.selected} onChange={(e) => useGame.setState({ selected: e.target.value })}>
+              <option value="">Choose a device</option>
+              {s.network.devices.map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.id}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button
+            disabled={!s.selected}
+            onClick={() => useWindows.getState().open('device', s.selected, 'terminal')}
+          >
+            Open standalone Console
+          </button>
+          <button
+            disabled={!s.selected}
+            onClick={() => useWindows.getState().open('device', s.selected, 'generator')}
+          >
+            Open standalone Command Generator
+          </button>
           <div className="tool-grid">
             {tools.map((t) => (
               <button key={t.id} onClick={() => s.open(t.id)}>
@@ -565,6 +630,7 @@ function PanelContent({
             <button
               onClick={() => {
                 s.save();
+                useWindows.setState({ items: [], drafts: {}, generators: {} });
                 useGame.setState({ screen: 'menu', panel: null, dialogue: false });
               }}
             >
@@ -580,15 +646,72 @@ function PanelContent({
   }
 }
 function Objectives() {
+  const [hintTask, setHintTask] = useState('');
   const s = useGame(),
     level = story.levels.find((l) => l.id === s.level)!,
-    rows = checks(s.level, s.network, s.events, s.report);
+    rows = checks(s.level, s.network, s.events, s.report),
+    selectedHintTask =
+      (hintTask === 'teaching-step' && teachingActive(s)) || rows.some((c) => c.id === hintTask && !c.pass)
+        ? hintTask
+        : '';
   return (
     <>
+      {(s.mode === 'student' || s.teachingPreview) && s.level !== 'L00' && (
+        <div className="work-brief">
+          <b>
+            {s.attemptActive || s.flags.includes(teachingCompletionFlag(s.level))
+              ? 'PART 2 OF 2 — DO IT YOURSELF'
+              : 'PART 1 OF 2 — GUIDED TEACHING'}
+          </b>
+          <p>
+            {s.attemptActive
+              ? 'Repeat the techniques on this fresh work order. The level progresses only when the real checks pass. You can restart your attempt or repeat the teaching lesson.'
+              : 'SIGNAL and the characters will walk you through the complete answer. Follow the current conversation and perform its required action before moving on.'}
+          </p>
+          {s.attemptActive && (
+            <>
+              <button onClick={s.retryAttempt}>Restart DIY attempt</button>
+              <button onClick={s.repeatTeaching}>Repeat guided teaching</button>
+            </>
+          )}
+        </div>
+      )}
+      {teachingActive(s) && (
+        <div className="response">
+          <b>Required guided conversation</b>
+          <p>{currentTeaching(s)?.action}</p>
+          <button onClick={s.restore}>Return to the current teaching dialogue</button>
+        </div>
+      )}
+      {!s.attemptActive && <SignalConcepts />}
+      {s.attemptActive && s.flags.includes(teachingCompletionFlag(s.level)) && (
+        <details>
+          <summary>Show previously learned teaching conversation</summary>
+          {teachingLines(s.level).map((line) => (
+            <article key={line.id}>
+              <b>{line.speaker}</b>
+              <p>{line.text}</p>
+              <pre style={{ whiteSpace: 'pre-wrap' }}>{line.action}</pre>
+              <p>{line.result}</p>
+            </article>
+          ))}
+        </details>
+      )}
       {s.level !== 'L00' && !s.attemptActive && (
         <div className="response">
-          <p>Guided practice is unscored. Start your DIY attempt when ready.</p>
-          <button onClick={s.beginAttempt}>Begin Do It Yourself Mission</button>
+          <p>
+            Guided practice is unscored. Complete the teaching conversation and its required practical checks
+            before DIY.
+          </p>
+          <button
+            disabled={
+              (s.mode === 'student' || s.teachingPreview) &&
+              !s.flags.includes(teachingCompletionFlag(s.level))
+            }
+            onClick={s.beginAttempt}
+          >
+            Begin Do It Yourself Mission
+          </button>
         </div>
       )}
       <p>
@@ -634,15 +757,42 @@ function Objectives() {
         </div>
       ))}
       <div className="divider" />
-      <button className="primary" onClick={s.hint}>
-        Request hint <small>{Math.min(s.hints.length + 1, 3)} / 3</small>
-      </button>
+      <label>
+        Help with
+        <select value={selectedHintTask} onChange={(e) => setHintTask(e.target.value)}>
+          <option value="">
+            {teachingActive(s) ? 'Current teaching action (automatic)' : 'Next unfinished objective'}
+          </option>
+          {teachingActive(s) && (
+            <option value="teaching-step">Current teaching step: {currentTeaching(s)?.action}</option>
+          )}
+          {rows
+            .filter((c) => !c.pass)
+            .map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.label}
+              </option>
+            ))}
+        </select>
+      </label>
+      <div className="chips">
+        {['Light', 'Medium', 'Direct'].map((label, i) => (
+          <button key={label} onClick={() => s.hint(i + 1, selectedHintTask)}>
+            {label} hint ·{' '}
+            {s.mode === 'student' && s.attemptActive && s.level !== 'L00' ? `−${(i + 1) * 5} points` : 'Free'}
+          </button>
+        ))}
+      </div>
       <p className="muted">
         {s.level === 'L00'
           ? 'Orientation is unscored. Explore and retry freely.'
           : 'Only practical DIY outcomes are scored. Hints cost 5 / 10 / 15 points. All mandatory checks must pass.'}
       </p>
-      {s.notice && <div className="response">{s.notice}</div>}
+      {s.notice && (
+        <div className="response" style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
+          {s.notice}
+        </div>
+      )}
       {['L06', 'L12'].includes(s.level) && (
         <>
           <h3>Incident report</h3>
@@ -956,6 +1106,8 @@ function Professor() {
         disabled={!scene}
         onClick={() => {
           const sc = story.scenes.find((x) => x.id === scene)!;
+          useTeachingDemo.getState().cancel();
+          useGame.setState({ screen: 'menu' });
           s.start('professor', sc.chapter.startsWith('L') ? sc.chapter : 'L00');
           s.enterScene(scene);
         }}
@@ -964,6 +1116,12 @@ function Professor() {
       </button>
       <div className="divider" />
       <h3>Network demonstration</h3>
+      <button disabled={level === 'L00'} onClick={() => previewTeaching(level)}>
+        Preview guided teaching dialogue
+      </button>
+      <button disabled={level === 'L00'} onClick={() => previewTeaching(level, true)}>
+        Preview hands-on practice dialogue
+      </button>
       <p>
         Load a broken fixture, explore its symptoms, then repair it using the same device controls as the
         student.
@@ -981,6 +1139,8 @@ function Professor() {
           s.start('professor', level);
           useGame.setState({
             network: makeScenario(level, true),
+            teachingPreview: false,
+            dialogue: false,
             notice: 'Guided configuration snapshot loaded. Run diagnostics to observe its actual behavior.',
           });
           s.open('map');

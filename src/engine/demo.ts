@@ -1,4 +1,4 @@
-import { useWindows } from '../windows';
+import { useWindows, withDemoWindows } from '../windows';
 import {
   captureCheckpoint,
   restoreCheckpoint,
@@ -27,8 +27,8 @@ export function plan(level: string): Step[] {
     steps.push({
       id: `${level}-DEMO-${steps.length + 1}`,
       label,
-      run,
-      explanation: explainAction(label),
+      run: () => withDemoWindows(run),
+      explanation: explainAction(label, level),
       speaker: /DNS|records|resolve/i.test(label)
         ? 'MIRA'
         : /DHCP|lease|pool/i.test(label)
@@ -242,11 +242,16 @@ export function plan(level: string): Step[] {
       g().mutate((n) => (n.wireless = clone(gold.wireless))),
     );
   if (['L08', 'L11', 'L12'].includes(level))
-    add('Renew the client lease through the actual DHCP server/relay', () => {
-      const id = level === 'L08' ? 'PC-01' : 'B-01';
-      g().select(id);
-      g().command('ipconfig /renew');
-    });
+    add(
+      level === 'L08'
+        ? 'Renew the client lease through the local DHCP server'
+        : 'Renew the client lease through the remote DHCP server and relay',
+      () => {
+        const id = level === 'L08' ? 'PC-01' : 'B-01';
+        g().select(id);
+        g().command('ipconfig /renew');
+      },
+    );
   for (const a of gold.devices.filter((d) => d.kind === 'pc'))
     for (const b of gold.devices.filter((d) => d.kind === 'pc'))
       if (a.id !== b.id && b.ports[0].ip) {
@@ -307,6 +312,7 @@ export const useDemo = create<{
 }>((set, get) => {
   const allowed = () =>
     useGame.getState().mode === 'professor' &&
+    !useGame.getState().teachingPreview &&
     useGame.getState().level === get().scenarioLevel &&
     ['training', 'completion'].includes(useGame.getState().journey.phase) &&
     !useOpening.getState().busy;
@@ -319,6 +325,7 @@ export const useDemo = create<{
     halt();
     const level = useGame.getState().level;
     useGame.getState().start('professor', level);
+    useGame.setState({ teachingPreview: false, dialogue: false });
     const steps = plan(level);
     set({
       scenarioLevel: level,

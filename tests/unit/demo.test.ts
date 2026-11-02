@@ -93,7 +93,7 @@ it('stops at a boundary, preserves inspection edits and requires explicit checkp
   expect(demo.getState().index).toBe(i);
   demo.getState().restore();
   expect(JSON.stringify(game.getState().network)).toBe(network);
-  expect(windows.getState().items.some((w) => w.kind === 'handbook')).toBe(true);
+  expect(windows.getState().items.some((w) => w.kind === 'handbook')).toBe(false);
   demo.getState().next();
   expect(demo.getState().index).toBe(i + 1);
 });

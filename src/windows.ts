@@ -1,5 +1,19 @@
 import { create } from 'zustand';
 import type { Panel } from './store';
+let highestLayer = 22;
+let demonstrating = false;
+export function withDemoWindows(run: () => void) {
+  demonstrating = true;
+  try {
+    run();
+  } finally {
+    demonstrating = false;
+  }
+}
+export function nextWindowLayer() {
+  highestLayer = Math.max(highestLayer, ...useWindows.getState().items.map((w) => w.z)) + 1;
+  return highestLayer;
+}
 export interface FloatingWindow {
   id: string;
   kind: Exclude<Panel, null>;
@@ -13,6 +27,7 @@ export interface FloatingWindow {
   minimized: boolean;
 }
 interface WindowState {
+  cableChoice: 'straight' | 'cross';
   items: FloatingWindow[];
   epoch: number;
   drafts: Record<string, string>;
@@ -23,6 +38,7 @@ interface WindowState {
   minimize: (id: string) => void;
   update: (id: string, patch: Partial<FloatingWindow>) => void;
   reset: () => void;
+  closeForTravel: () => void;
 }
 function savedLayout(id: string) {
   try {
@@ -46,13 +62,23 @@ export function visibleGeometry(w: Pick<FloatingWindow, 'x' | 'y' | 'width' | 'h
 export const windowId = (kind: Exclude<Panel, null>, deviceId?: string, tab?: string) =>
   `${kind}${deviceId ? ':' + deviceId : ''}${tab ? ':' + tab : ''}`;
 export const useWindows = create<WindowState>((set, get) => ({
+  cableChoice: 'straight',
   items: [],
   epoch: 0,
   drafts: {},
   generators: {},
+  closeForTravel: () =>
+    set({
+      items: get().items.filter((w) => w.kind === 'professor'),
+      drafts: {},
+      generators: {},
+      epoch: get().epoch + 1,
+    }),
   open: (kind, deviceId, tab) => {
-    const id = windowId(kind, deviceId, tab),
-      s = get();
+    const id = windowId(kind, deviceId, tab);
+    if (demonstrating)
+      set({ items: get().items.filter((w) => w.kind === 'professor' || w.kind === 'work' || w.id === id) });
+    const s = get();
     if (s.items.some((w) => w.id === id)) {
       get().focus(id);
       return;
@@ -71,7 +97,7 @@ export const useWindows = create<WindowState>((set, get) => ({
           y: Math.max(8, Math.min((globalThis.innerHeight || 900) - 100, layout.y ?? 85 + (i % 4) * 28)),
           width: layout.width ?? (kind === 'device' ? 565 : 470),
           height: layout.height ?? 560,
-          z: Math.max(19, ...s.items.map((w) => w.z)) + 1,
+          z: nextWindowLayer(),
           minimized: false,
         },
       ],
@@ -79,7 +105,7 @@ export const useWindows = create<WindowState>((set, get) => ({
   },
   close: (id) => set({ items: get().items.filter((w) => w.id !== id) }),
   focus: (id) => {
-    const z = Math.max(19, ...get().items.map((w) => w.z)) + 1;
+    const z = nextWindowLayer();
     set({
       items: get().items.map((w) => (w.id === id ? { ...w, ...visibleGeometry(w), z, minimized: false } : w)),
     });

@@ -1,5 +1,5 @@
 import { useRef, useEffect, useState, type ReactNode, type CSSProperties } from 'react';
-import { useWindows } from '../windows';
+import { useWindows, nextWindowLayer } from '../windows';
 export function WindowFrame({
   children,
   className = '',
@@ -18,13 +18,14 @@ export function WindowFrame({
   const ref = useRef<HTMLElement>(null);
   const [layer, setLayer] = useState(22);
   useEffect(() => {
-    if (windowId || !['Story dialogue', 'SIGNAL dialogue'].includes(label)) return;
-    const focus = () => setLayer(Math.max(22, ...useWindows.getState().items.map((w) => w.z)) + 1);
+    if (windowId || !['Story dialogue', 'SIGNAL dialogue', 'SIGNAL guided teaching dialogue'].includes(label))
+      return;
+    const focus = () => setLayer(nextWindowLayer());
     window.addEventListener('netvrse-focus-dialogue', focus);
     return () => window.removeEventListener('netvrse-focus-dialogue', focus);
   }, [windowId, label]);
   useEffect(() => {
-    if (!windowId) setLayer(Math.max(22, ...useWindows.getState().items.map((w) => w.z)) + 1);
+    if (!windowId) setLayer(nextWindowLayer());
   }, [activationKey, windowId]);
   useEffect(() => {
     const el = ref.current;
@@ -43,10 +44,10 @@ export function WindowFrame({
       ref={ref}
       className={`movable-window ${className}`}
       aria-label={label}
-      style={windowId ? { ...style, resize: 'none' } : style || { zIndex: layer }}
+      style={windowId ? { ...style, resize: 'none' } : { ...style, zIndex: layer }}
       onPointerDown={(e) => {
         if (windowId) useWindows.getState().focus(windowId);
-        else setLayer(Math.max(layer, ...useWindows.getState().items.map((w) => w.z)) + 1);
+        else setLayer(nextWindowLayer());
         if (
           (e.target as HTMLElement).closest('button,input,select,textarea,a') ||
           !(e.target as HTMLElement).closest('header,.dialogue-heading,.drag-handle')

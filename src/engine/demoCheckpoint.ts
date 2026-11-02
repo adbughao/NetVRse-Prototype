@@ -3,6 +3,7 @@ import { useOpening } from '../opening';
 import { useWindows, type FloatingWindow } from '../windows';
 import { clone, linkUp } from './network';
 import { captureView, restoreView } from '../controls/viewpoint';
+import { teachingActive } from './teachingConversation';
 export interface Checkpoint {
   game: Partial<Game>;
   opening: Record<string, unknown>;
@@ -30,16 +31,26 @@ export function captureCheckpoint(): Checkpoint {
     save: localStorage.getItem('netvrse-new-save-professor'),
   };
 }
-export function restoreCheckpoint(snapshot: Checkpoint) {
-  if (useGame.getState().mode !== 'professor') return;
+export function restoreCheckpoint(snapshot: Checkpoint, teaching = false) {
+  const currentGame = useGame.getState();
+  if (
+    teaching
+      ? !teachingActive(currentGame) ||
+        currentGame.level !== snapshot.game.level ||
+        currentGame.mode !== snapshot.game.mode
+      : currentGame.mode !== 'professor'
+  )
+    return;
   useGame.setState({
     ...clone(snapshot.game),
-    mode: 'professor',
+    mode: teaching ? snapshot.game.mode! : 'professor',
     cameraAction: { id: snapshot.game.cameraAction?.id || 0, kind: 'checkpoint' },
   });
   useOpening.setState(clone(snapshot.opening));
   const current = useWindows.getState();
-  const extra = current.items.filter((w) => !snapshot.windows.items.some((s) => s.id === w.id));
+  const extra = current.items.filter(
+    (w) => w.kind === 'professor' && !snapshot.windows.items.some((s) => s.id === w.id),
+  );
   useWindows.setState({
     ...clone(snapshot.windows),
     items: [...clone(snapshot.windows.items), ...extra],
@@ -48,8 +59,10 @@ export function restoreCheckpoint(snapshot: Checkpoint) {
   const focused = [...snapshot.windows.items].sort((a, b) => b.z - a.z).find((w) => !w.minimized);
   if (focused) useWindows.getState().focus(focused.id);
   restoreView(snapshot.view);
-  if (snapshot.save === null) localStorage.removeItem('netvrse-new-save-professor');
-  else localStorage.setItem('netvrse-new-save-professor', snapshot.save);
+  if (!teaching) {
+    if (snapshot.save === null) localStorage.removeItem('netvrse-new-save-professor');
+    else localStorage.setItem('netvrse-new-save-professor', snapshot.save);
+  }
 }
 // Diagnostics may learn MAC/ARP entries and increment revision without changing configuration.
 export function configurationFingerprint(snapshot: Checkpoint) {

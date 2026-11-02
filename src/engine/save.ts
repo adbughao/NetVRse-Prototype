@@ -53,6 +53,7 @@ const deviceSchema = z.object({
   ssh: z.boolean(),
 });
 export const saveSchema = z.object({
+  teachingPreview: z.boolean().optional(),
   journey: z
     .object({
       phase: z.enum(['prologue', 'briefing', 'invitation', 'training', 'completion', 'reveal', 'ending']),

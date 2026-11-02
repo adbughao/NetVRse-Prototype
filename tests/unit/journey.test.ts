@@ -25,12 +25,39 @@ beforeEach(() => {
     journey: { phase: 'training', location: 'training', pending: null, storyDone: [] },
   });
 });
+it('a paused-over Professor autoplay cannot mutate the same-level guided teaching preview', () => {
+  game.getState().start('professor', 'L01');
+  demo.useDemo.getState().start();
+  demo.useDemo.getState().play();
+  const index = demo.useDemo.getState().index,
+    network = JSON.stringify(game.getState().network);
+  game.setState({ teachingPreview: true, attemptActive: false });
+  vi.advanceTimersByTime(10000);
+  expect(demo.useDemo.getState().index).toBe(index);
+  expect(JSON.stringify(game.getState().network)).toBe(network);
+  demo.useDemo.getState().pause();
+});
+it('repeated explicit direct hints charge repeatedly, stay above zero and never solve the network', () => {
+  game.getState().start('professor', 'L01');
+  game.setState({ mode: 'student', attemptActive: true });
+  const before = JSON.stringify(game.getState().network);
+  for (let i = 0; i < 10; i++) game.getState().hint(3, 'config');
+  expect(game.getState().hints).toEqual(Array(10).fill(3));
+  expect(score(false, game.getState().hints, 0).points).toBe(0);
+  expect(JSON.stringify(game.getState().network)).toBe(before);
+  expect(game.getState().resultShown).toBe(false);
+  const count = game.getState().hints.length;
+  game.getState().open('history');
+  expect(game.getState().hints.length).toBe(count);
+});
 it.each(Array.from({ length: 13 }, (_, i) => `L${String(i).padStart(2, '0')}`))(
   '%s professor solver uses real actions and reaches mandatory completion without student awards',
   (level) => {
     memory.set('netvrse-new-save-student', 'untouched');
     game.getState().start('professor', level);
-    for (const step of demo.plan(level)) step.run();
+    demo.useDemo.getState().start();
+    while (demo.useDemo.getState().index < demo.useDemo.getState().steps.length)
+      demo.useDemo.getState().next();
     const s = game.getState();
     expect(s.journey.phase).toBe('completion');
     expect(s.completed).toEqual([]);
@@ -41,7 +68,8 @@ it.each(Array.from({ length: 13 }, (_, i) => `L${String(i).padStart(2, '0')}`))(
 );
 it('returns L00 to Pip, waits for his conversation and preserves a declined invitation on reload', () => {
   game.getState().start('professor', 'L00');
-  for (const step of demo.plan('L00')) step.run();
+  demo.useDemo.getState().start();
+  while (demo.useDemo.getState().index < demo.useDemo.getState().steps.length) demo.useDemo.getState().next();
   game.getState().returnToStory();
   vi.runAllTimers();
   expect(game.getState().scene).toBe('L00-RETURN');
@@ -67,7 +95,9 @@ it.each(['L01', 'L02', 'L03', 'L04', 'L05', 'L06', 'L07', 'L08', 'L09', 'L10', '
   '%s reveals only after explicit return and unlocks its next story after dialogue',
   (level) => {
     game.getState().start('professor', level);
-    for (const step of demo.plan(level)) step.run();
+    demo.useDemo.getState().start();
+    while (demo.useDemo.getState().index < demo.useDemo.getState().steps.length)
+      demo.useDemo.getState().next();
     expect(game.getState().scene).not.toBe(revelation(level));
     game.getState().returnToStory();
     vi.runAllTimers();
@@ -132,6 +162,7 @@ it('deducts meaningful cable/configuration mistakes and hints but not inspection
   expect(g().panel).toBe('signal');
   game.setState({ journey: { ...g().journey, storyDone: ['L00'] } });
   g().start('student', 'L01');
+  game.setState({ flags: [...g().flags, 'L01_LAB2_COMPLETE'] });
   for (const step of demo.plan('L01')) step.run();
   expect(g().attempts.L01.points).toBe(100);
   expect(g().ratings.L01).toBe(3);
@@ -181,7 +212,9 @@ it.each(['END-S02', 'END-S03'])(
   'earned final restoration reaches %s and the common sequel scene',
   (ending) => {
     game.getState().start('professor', 'L12');
-    for (const step of demo.plan('L12')) step.run();
+    demo.useDemo.getState().start();
+    while (demo.useDemo.getState().index < demo.useDemo.getState().steps.length)
+      demo.useDemo.getState().next();
     game.getState().returnToStory();
     vi.runAllTimers();
     for (let i = 0; i < sceneRows(revelation('L12')).length; i++) game.getState().next();
@@ -206,7 +239,8 @@ it('stale Professor playback cannot change a different level', () => {
 });
 it('migrates an older completed save without losing its pending mystery or best stars', () => {
   game.getState().start('professor', 'L01');
-  for (const step of demo.plan('L01')) step.run();
+  demo.useDemo.getState().start();
+  while (demo.useDemo.getState().index < demo.useDemo.getState().steps.length) demo.useDemo.getState().next();
   game.setState({ mode: 'student', scene: 'L01-S05', line: 2, completed: ['L01'], ratings: { L01: 3 } });
   game.getState().persist();
   const data = JSON.parse(memory.get('netvrse-new-save-student')!);

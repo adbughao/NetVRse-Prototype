@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { useWindows } from '../windows';
+import { linkUp } from '../engine/network';
 import { moveRack } from '../engine/layout';
 import { useGame } from '../store';
 import { cast } from '../content/cast';
@@ -151,7 +153,8 @@ export function BeginnerGuide() {
 }
 export function CablePicker() {
   const s = useGame();
-  const [choice, setChoice] = useState('straight');
+  const choice = useWindows((s) => s.cableChoice),
+    setChoice = (value: string) => useWindows.setState({ cableChoice: value as 'straight' | 'cross' });
   return (
     <>
       <h3>Choose your cable</h3>
@@ -183,6 +186,11 @@ export function CablePicker() {
       {s.network.cables.map((c) => (
         <div className="port-row" key={c.id}>
           <b>{c.id}</b>
+          <small>
+            {c.a ? `${c.a.device} / ${c.a.port}` : 'Loose end A'} ↔{' '}
+            {c.b ? `${c.b.device} / ${c.b.port}` : 'Loose end B'} ·{' '}
+            {linkUp(s.network, c) ? 'LINK UP' : 'LINK DOWN'}
+          </small>
           <button
             onClick={() => {
               useGame.setState({ held: { cable: c.id, side: c.a ? 'b' : 'a' } });

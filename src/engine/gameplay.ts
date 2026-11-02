@@ -40,7 +40,18 @@ export function checks(level: string, n: Network, events: string[], report: stri
     ];
   if (level === 'L01')
     return [
-      check('cable', 'Connect both PCs to the switch', alive('PC-01', 'PC-02')),
+      check(
+        'cable',
+        'Connect both PCs to the switch',
+        ['PC-01', 'PC-02'].every((id) =>
+          n.cables.some(
+            (c) =>
+              linkUp(n, c) &&
+              ((c.a?.device === id && c.b?.device === 'SW-01') ||
+                (c.b?.device === id && c.a?.device === 'SW-01')),
+          ),
+        ),
+      ),
       check(
         'config',
         'Apply the work-order switch identity and protection',
@@ -176,7 +187,7 @@ export function checks(level: string, n: Network, events: string[], report: stri
       check(
         'dns',
         'Resolve the archive to its actual server',
-        resolve(n, 'C-01', 'archive.netvrse.test').address === d('S-C')?.ports[0].ip,
+        resolve(n, 'C-01', 'archive.netvrse.test', false).address === d('S-C')?.ports[0].ip,
       ),
       check(
         'ipv6',
@@ -198,7 +209,7 @@ export function checks(level: string, n: Network, events: string[], report: stri
       check(
         'dns',
         'Archive DNS record and service',
-        resolve(n, 'C-01', 'archive.netvrse.test').address === d('S-C')?.ports[0].ip &&
+        resolve(n, 'C-01', 'archive.netvrse.test', false).address === d('S-C')?.ports[0].ip &&
           events.includes('web'),
       ),
       check(

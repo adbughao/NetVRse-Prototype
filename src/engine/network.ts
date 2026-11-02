@@ -354,12 +354,17 @@ export function ping(n: Network, source: string, destination: string, learn = tr
       }
     : { ok: false, message: `Return path failed: ${reply.message}`, path: outgoing.path };
 }
-export function resolve(n: Network, client: string, name: string): Result & { address?: string } {
+export function resolve(
+  n: Network,
+  client: string,
+  name: string,
+  learn = true,
+): Result & { address?: string } {
   const d = getDevice(n, client);
   const server = findIP(n, d.dns);
   if (!server)
     return { ok: false, message: 'DNS server address is not configured or does not exist.', path: [] };
-  const r = ping(n, client, d.dns);
+  const r = ping(n, client, d.dns, learn);
   if (!r.ok) return r;
   const address = server.d.records[name.toLowerCase()];
   return address

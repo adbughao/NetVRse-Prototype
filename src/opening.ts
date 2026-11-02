@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { useWindows } from './windows';
 export const useOpening = create<{
   fade: boolean;
   busy: boolean;
@@ -26,6 +27,7 @@ export const useOpening = create<{
 }));
 export function transition(run: () => void, sleep = false) {
   if (useOpening.getState().busy) return;
+  useWindows.getState().closeForTravel();
   useOpening.setState({ busy: true, fade: true });
   setTimeout(
     () => {
