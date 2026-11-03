@@ -172,6 +172,7 @@ export function CablePicker() {
       </p>
       <button
         className="primary"
+        data-demo-control="cable:take"
         onClick={() => {
           s.takeCable(choice as 'straight' | 'cross');
           useGame.setState({

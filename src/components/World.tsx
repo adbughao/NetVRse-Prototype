@@ -1,5 +1,6 @@
 import { StoryLocation } from './StoryLocation';
 import { DemoHighlight } from './DemoHighlight';
+import { PduAnimation } from './PduAnimation';
 import { registerView } from '../controls/viewpoint';
 import { activeNPCs } from '../engine/storyFlow';
 import { Racks } from './Rack';
@@ -577,6 +578,7 @@ export function World() {
       <Canvas shadows dpr={[1, 1.5]} camera={{ fov: 55, near: 0.1, far: 90 }} gl={{ antialias: true }}>
         <CameraRig menu={menu} />
         <DemoHighlight />
+        <PduAnimation />
         <ProjectLabels labels={labels} />
         {!classroom && !nexus && !tunnel && !storyPlace && <Environment chapter={chapter} />}
         {storyPlace && <StoryLocation location={s.journey.location} />}

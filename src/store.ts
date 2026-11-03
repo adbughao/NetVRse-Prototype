@@ -33,6 +33,7 @@ import { execute, freshConsole, type ConsoleState } from './engine/cli';
 import { parseSave } from './engine/save';
 import { dialogueGate } from './engine/storyGates';
 export type Panel =
+  | 'pdu'
   | 'journey'
   | 'tablet'
   | 'signal'

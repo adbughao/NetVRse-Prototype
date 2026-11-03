@@ -2,6 +2,7 @@ import { useDemo } from '../engine/demo';
 import { useGame } from '../store';
 import { checks } from '../engine/gameplay';
 import { useState } from 'react';
+import { LearningText, ResultNotes } from './LearningText';
 export function ManualDemoControls() {
   const s = useGame(),
     d = useDemo();
@@ -55,20 +56,15 @@ export function ManualDemoControls() {
       {!s.teachingPreview && step && (
         <>
           <h3>{d.index ? d.label : `Next: ${d.steps[0].label}`}</h3>
-          <p style={{ whiteSpace: 'pre-line' }}>
-            <strong>{step.speaker}:</strong> {step.explanation}
-          </p>
-          <p className="demo-result">
-            <b>Actual result</b>
-            <br />
-            {d.result}
-          </p>
+          <b>{step.speaker} explains</b>
+          <LearningText text={step.explanation} />
+          <ResultNotes text={d.result} />
         </>
       )}
       {!d.running && valid && d.steps[d.index] && (
         <details open>
           <summary>Before the next action: {d.steps[d.index].label}</summary>
-          <p style={{ whiteSpace: 'pre-line' }}>{d.steps[d.index].explanation}</p>
+          <LearningText text={d.steps[d.index].explanation} />
         </details>
       )}
       <div className="chips">
@@ -142,10 +138,9 @@ export function ManualDemoControls() {
                 {i + 1}. {h.label}
                 {i >= d.index ? ' (not currently applied)' : ''}
               </b>
-              <p>
-                {h.speaker}: {h.explanation}
-              </p>
-              <pre>{h.result}</pre>
+              <b>{h.speaker} explains</b>
+              <LearningText text={h.explanation} />
+              <ResultNotes text={h.result} />
             </li>
           ))}
         </ol>

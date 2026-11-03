@@ -39,7 +39,7 @@ test('L01 full-answer teaching conversation configures the network through UI, t
       await next.click();
       continue;
     }
-    const action = await dialogue.locator('pre').first().innerText();
+    const action = (await dialogue.locator('.action-recipe li').allTextContents()).join(' ');
     const show = dialogue.getByRole('button', { name: /^Show / });
     const target = (await show.count()) ? (await show.innerText()).replace('Show ', '').trim() : '';
     async function inventory() {

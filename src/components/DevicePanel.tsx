@@ -2,6 +2,8 @@ import { useWindows } from '../windows';
 import { useDemo } from '../engine/demo';
 import { useTeachingDemo } from '../engine/teachingDemo';
 import { PlacementPanel } from './PlacementPanel';
+import { DevicePdus } from './PduPanel';
+import { useDemoAction } from './DemoActionOverlay';
 import { WirelessSettings } from './Activities';
 import { useState, useEffect } from 'react';
 import { useGame } from '../store';
@@ -22,6 +24,7 @@ export function DevicePanel({ deviceId, initialTab }: { deviceId?: string; initi
     d = getDevice(s.network, deviceId || s.selected);
   const wm = useWindows(),
     id = deviceId || s.selected;
+  const cue = useDemoAction();
   const [tab, setTab] = useState(initialTab || 'info'),
     [command, setCommand] = useState(''),
     [destination, setDestination] = useState(''),
@@ -36,7 +39,7 @@ export function DevicePanel({ deviceId, initialTab }: { deviceId?: string; initi
     : professorLabel;
   useEffect(() => {
     if ((s.mode !== 'professor' && !teachingDemo.active) || initialTab) return;
-    if (/Configure/i.test(demoLabel)) setTab('config');
+    if (/Configure|Apply .+ (gateway|dns) settings/i.test(demoLabel)) setTab('config');
     else if (/http|records|pool|ssid|password/i.test(demoLabel)) setTab('services');
   }, [demoLabel, s.mode, teachingDemo.active]);
   useEffect(() => {
@@ -202,9 +205,19 @@ export function DevicePanel({ deviceId, initialTab }: { deviceId?: string; initi
         </div>
       </div>
       <div className="tabs">
-        {['info', 'config', 'placement', 'terminal', 'diagnostics', 'services', 'generator'].map((t) => (
+        {[
+          'info',
+          'config',
+          'placement',
+          'terminal',
+          'diagnostics',
+          'services',
+          'generator',
+          ...(s.mode === 'freeplay' ? ['pdu'] : []),
+        ].map((t) => (
           <button
             key={t}
+            data-demo-control={`tab:${t}`}
             className={t === tab ? 'active' : ''}
             onClick={() => {
               setTab(t);
@@ -246,7 +259,10 @@ export function DevicePanel({ deviceId, initialTab }: { deviceId?: string; initi
                 </small>
               </span>
               {!p.parent && (
-                <button onClick={() => s.snap({ device: d.id, port: p.id })}>
+                <button
+                  data-demo-control={`port:${p.id}`}
+                  onClick={() => s.snap({ device: d.id, port: p.id })}
+                >
                   {s.held ? 'Attach connector' : 'Inspect socket'}
                 </button>
               )}
@@ -264,9 +280,15 @@ export function DevicePanel({ deviceId, initialTab }: { deviceId?: string; initi
             Configure this device. Values are your choices; SIGNAL never fills in a solution.
           </p>
           {d.ports.map((p) => (
-            <PortEditor key={`${d.id}/${p.id}/${JSON.stringify(p)}`} deviceId={d.id} port={p} />
+            <PortEditor
+              key={`${d.id}/${p.id}/${JSON.stringify(p)}`}
+              deviceId={d.id}
+              port={p}
+              forceOpen={!!cue?.label.includes(`Configure ${d.id} / ${p.id} using`)}
+            />
           ))}
           <form
+            key={`${d.id}:${d.gateway}:${d.dns}`}
             onSubmit={(e) => {
               e.preventDefault();
               const f = new FormData(e.currentTarget),
@@ -290,7 +312,9 @@ export function DevicePanel({ deviceId, initialTab }: { deviceId?: string; initi
               DNS server
               <input name="dns" defaultValue={d.dns} />
             </label>
-            <button className="primary">Apply host settings</button>
+            <button className="primary" data-demo-control="host:apply">
+              Apply host settings
+            </button>
           </form>
           <button
             onClick={() => {
@@ -313,7 +337,15 @@ export function DevicePanel({ deviceId, initialTab }: { deviceId?: string; initi
             </span>
             <p>Commands run only inside the game.</p>
             {cli.log.map((l, i) => (
-              <div key={i}>{l}</div>
+              <div
+                key={i}
+                data-demo-command={l.startsWith('> ') ? l.slice(2) : undefined}
+                className={
+                  cue?.command && cue.device === d.id && l === `> ${cue.command}` ? 'demo-command-echo' : ''
+                }
+              >
+                {l}
+              </div>
             ))}
             <span className="cursor">{prompt(s.network, d.id, cli)}</span>
           </div>
@@ -326,6 +358,7 @@ export function DevicePanel({ deviceId, initialTab }: { deviceId?: string; initi
           >
             <input
               aria-label="Console command"
+              data-demo-control="terminal:command"
               value={command}
               onChange={(e) => {
                 setCommand(e.target.value);
@@ -334,7 +367,9 @@ export function DevicePanel({ deviceId, initialTab }: { deviceId?: string; initi
               placeholder="Enter a supported command"
               autoComplete="off"
             />
-            <button className="primary">Execute</button>
+            <button className="primary" data-demo-control="terminal:execute">
+              Execute
+            </button>
           </form>
           <div className="chips">
             {(d.kind === 'pc' || d.kind === 'server'
@@ -356,6 +391,7 @@ export function DevicePanel({ deviceId, initialTab }: { deviceId?: string; initi
           </div>
         </>
       )}
+      {tab === 'pdu' && s.mode === 'freeplay' && <DevicePdus device={d.id} />}
       {tab === 'diagnostics' && (
         <>
           <h3>Send a packet</h3>
@@ -388,6 +424,7 @@ export function DevicePanel({ deviceId, initialTab }: { deviceId?: string; initi
           <label className="toggle">
             <input
               type="checkbox"
+              data-demo-control="http:enabled"
               checked={d.http}
               onChange={(e) =>
                 s.mutate((n) => {
@@ -428,10 +465,12 @@ export function DevicePanel({ deviceId, initialTab }: { deviceId?: string; initi
                 IPv4 address
                 <input name="address" placeholder="Address you selected" />
               </label>
-              <button className="primary">Save A record</button>
+              <button className="primary" data-demo-control="dns:save">
+                Save A record
+              </button>
             </form>
           )}
-          <h3>DHCP pool</h3>
+          <h3 data-demo-control="pool:state">DHCP pool</h3>
           <p className="muted">
             Configure router DHCP pools using the IOS console. Leases shown here are generated by the network
             engine.
@@ -447,6 +486,7 @@ export function DevicePanel({ deviceId, initialTab }: { deviceId?: string; initi
           <label>
             Command
             <select
+              data-demo-control="generator:template"
               value={template}
               onChange={(e) => {
                 setTemplate(e.target.value);
@@ -482,6 +522,7 @@ export function DevicePanel({ deviceId, initialTab }: { deviceId?: string; initi
           <label>
             Your parameter values
             <input
+              data-demo-control="generator:parameter"
               value={value}
               onChange={(e) => {
                 setValue(e.target.value);
@@ -506,6 +547,7 @@ export function DevicePanel({ deviceId, initialTab }: { deviceId?: string; initi
           <p>{templates[template].description}</p>
           <pre>{templates[template].syntax}</pre>
           <button
+            data-demo-control="generator:copy"
             onClick={() => {
               useWindows.setState({ drafts: { ...wm.drafts, [id]: templates[template].syntax } });
               s.event(`generator-copy:${d.id}:${templates[template].syntax}`);
@@ -514,7 +556,11 @@ export function DevicePanel({ deviceId, initialTab }: { deviceId?: string; initi
           >
             Copy to terminal
           </button>
-          <button className="primary" onClick={() => run(templates[template].syntax)}>
+          <button
+            className="primary"
+            data-demo-control="generator:execute"
+            onClick={() => run(templates[template].syntax)}
+          >
             Execute
           </button>
         </>
@@ -527,11 +573,13 @@ export function DevicePanel({ deviceId, initialTab }: { deviceId?: string; initi
     </>
   );
 }
-function PortEditor({ deviceId, port: p }: { deviceId: string; port: Port }) {
+function PortEditor({ deviceId, port: p, forceOpen }: { deviceId: string; port: Port; forceOpen?: boolean }) {
   const s = useGame();
   const [error, setError] = useState('');
   return (
     <details
+      data-demo-interface={p.id}
+      open={forceOpen || undefined}
       onToggle={(e) => {
         if (e.currentTarget.open) s.event(`port-editor-open:${deviceId}:${p.id}`);
       }}
@@ -644,7 +692,9 @@ function PortEditor({ deviceId, port: p }: { deviceId: string; port: Port }) {
             Interface enabled
           </label>
         </div>
-        <button className="primary">Apply interface settings</button>
+        <button className="primary" data-demo-control="interface:apply">
+          Apply interface settings
+        </button>
         {error && <p role="status">{error}</p>}
       </form>
     </details>

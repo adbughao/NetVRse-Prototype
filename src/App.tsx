@@ -5,6 +5,8 @@ import { sceneRows } from './engine/storyFlow';
 import { JourneyPanel } from './components/JourneyPanel';
 import { DemoControls } from './components/DemoControls';
 import { NetworkJourney } from './components/NetworkJourney';
+import { PduPanel, PduRuntime } from './components/PduPanel';
+import { DemoActionOverlay } from './components/DemoActionOverlay';
 import { SignalConcepts } from './components/SignalConcepts';
 import { TeachingConversation } from './components/TeachingConversation';
 import {
@@ -30,6 +32,7 @@ import { checks, score } from './engine/gameplay';
 import { linkUp, getPort, getDevice, ping, clone } from './engine/network';
 import { makeScenario } from './engine/scenarios';
 const titles: Record<string, string> = {
+  pdu: 'PDU Simulation',
   journey: 'SIGNAL Network Journey',
   tablet: 'Tool Tablet',
   signal: 'SIGNAL System Window',
@@ -49,6 +52,12 @@ const titles: Record<string, string> = {
   cast: 'Registry Directory',
 };
 const tools: { id: Panel; icon: string; title: string; description: string }[] = [
+  {
+    id: 'pdu',
+    icon: '✉',
+    title: 'Send PDU / Simulation',
+    description: 'Animate and inspect network packets in Freeplay',
+  },
   {
     id: 'journey',
     icon: '↔',
@@ -155,6 +164,8 @@ export default function App() {
         </>
       )}
       {windows.items.map((w) => !w.minimized && <PanelWindow key={`${w.id}-${windows.epoch}`} window={w} />)}
+      <PduRuntime />
+      <DemoActionOverlay />
       <nav className="window-taskbar">
         {windows.items.map((w) => (
           <button key={w.id} onClick={() => windows.focus(w.id)}>
@@ -380,6 +391,7 @@ function HUD() {
         <button aria-label="Cables" onClick={() => s.open('inventory')}>
           <i>⌁</i>Cables
         </button>
+        {s.mode === 'freeplay' && <button onClick={() => s.open('pdu')}>✉ Send PDU / Simulation</button>}
         <button onClick={() => s.open('handbook')}>
           <i>▥</i>Handbook
         </button>
@@ -489,7 +501,12 @@ function PanelWindow({ window: w }: { window: FloatingWindow }) {
       ? `${w.deviceId} · ${w.tab === 'terminal' ? 'CLI / PC Console' : w.tab === 'generator' ? 'Command Generator' : 'Device Inspector'}`
       : titles[w.kind];
   return (
-    <div className="panel-wrap" style={{ zIndex: w.z }}>
+    <div
+      className="panel-wrap"
+      data-demo-device={w.deviceId}
+      data-demo-panel={w.kind}
+      style={{ zIndex: w.z }}
+    >
       <WindowFrame
         label={title}
         windowId={w.id}
@@ -542,6 +559,8 @@ function PanelContent({
 }) {
   const s = useGame();
   switch (kind) {
+    case 'pdu':
+      return <PduPanel />;
     case 'journey':
       return <NetworkJourney />;
     case 'tablet':
@@ -573,14 +592,16 @@ function PanelContent({
             Open standalone Command Generator
           </button>
           <div className="tool-grid">
-            {tools.map((t) => (
-              <button key={t.id} onClick={() => s.open(t.id)}>
-                <i>{t.icon}</i>
-                <b>{t.title}</b>
-                <small>{t.description}</small>
-                <span>↗</span>
-              </button>
-            ))}
+            {tools
+              .filter((t) => t.id !== 'pdu' || s.mode === 'freeplay')
+              .map((t) => (
+                <button key={t.id} onClick={() => s.open(t.id)}>
+                  <i>{t.icon}</i>
+                  <b>{t.title}</b>
+                  <small>{t.description}</small>
+                  <span>↗</span>
+                </button>
+              ))}
           </div>
         </>
       );

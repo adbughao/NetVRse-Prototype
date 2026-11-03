@@ -75,6 +75,17 @@ export interface Result {
   message: string;
   path: string[];
 }
+export interface FrameHop {
+  from: string;
+  to: string;
+  outPort: string;
+  inPort: string;
+  sourceMAC: string;
+  destinationMAC: string;
+  vlan: number;
+  tag: number | null;
+  medium: 'ethernet' | 'wireless';
+}
 export const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v));
 export const port = (id: string): Port => ({
   id,
@@ -226,19 +237,39 @@ function live(n: Network, d: Device, p: Port) {
   const phys = physical(n, d, p);
   return p.enabled && phys?.enabled;
 }
-export function l2(n: Network, from: Device, fp: Port, to: Device, tp: Port, learn = false): string[] | null {
+export function l2(
+  n: Network,
+  from: Device,
+  fp: Port,
+  to: Device,
+  tp: Port,
+  learn = false,
+  observe?: (h: FrameHop) => void,
+): string[] | null {
   if (!live(n, from, fp) || !live(n, to, tp)) return null;
   for (const w of n.wireless || []) {
     const ap = getDevice(n, w.router);
     if (!ap || !ap.ssid || ap.ssid !== w.ssid || !ap.password || ap.password !== w.password) continue;
-    if ((from.id === w.client && to.id === w.router) || (to.id === w.client && from.id === w.router))
+    if ((from.id === w.client && to.id === w.router) || (to.id === w.client && from.id === w.router)) {
+      observe?.({
+        from: from.id,
+        to: to.id,
+        outPort: fp.id,
+        inPort: tp.id,
+        sourceMAC: from.mac,
+        destinationMAC: to.mac,
+        vlan: 0,
+        tag: null,
+        medium: 'wireless',
+      });
       return [from.id, to.id];
+    }
   }
   const source = physical(n, from, fp),
     target = physical(n, to, tp);
   const startV = from.kind === 'switch' ? fp.vlan : fp.parent ? fp.vlan : 0;
-  const queue: { d: Device; p: Port; v: number; path: string[] }[] = [
-    { d: from, p: source, v: startV, path: [from.id] },
+  const queue: { d: Device; p: Port; v: number; path: string[]; hops: FrameHop[] }[] = [
+    { d: from, p: source, v: startV, path: [from.id], hops: [] },
   ];
   const seen = new Set<string>();
   while (queue.length) {
@@ -260,12 +291,28 @@ export function l2(n: Network, from: Device, fp: Port, to: Device, tp: Port, lea
       const v = accept(d, p, tag);
       if (v === undefined) continue;
       const path = [...s.path, d.id];
-      if (d.id === to.id && p.id === target.id && (to.kind === 'switch' || v === (tp.parent ? tp.vlan : 0)))
+      const hops = [
+        ...s.hops,
+        {
+          from: s.d.id,
+          to: d.id,
+          outPort: s.p.id,
+          inPort: p.id,
+          sourceMAC: from.mac,
+          destinationMAC: to.mac,
+          vlan: s.v,
+          tag,
+          medium: 'ethernet' as const,
+        },
+      ];
+      if (d.id === to.id && p.id === target.id && (to.kind === 'switch' || v === (tp.parent ? tp.vlan : 0))) {
+        hops.forEach((h) => observe?.(h));
         return path;
+      }
       if (d.kind === 'switch') {
         if (learn) d.macTable[`${v}/${from.mac}`] = p.id;
         for (const out of d.ports.filter((q) => q.id !== p.id && q.enabled && !q.parent))
-          queue.push({ d, p: out, v, path });
+          queue.push({ d, p: out, v, path, hops });
       }
     }
   }
@@ -278,7 +325,14 @@ function findIP(n: Network, ip: string, v6 = false) {
   }
   return null;
 }
-function oneWay(n: Network, from: Device, dest: string, v6: boolean, learn: boolean): Result {
+function oneWay(
+  n: Network,
+  from: Device,
+  dest: string,
+  v6: boolean,
+  learn: boolean,
+  observe?: (h: FrameHop) => void,
+): Result {
   const target = findIP(n, dest, v6);
   if (!target)
     return { ok: false, message: 'Destination address is not assigned to a device.', path: [from.id] };
@@ -319,7 +373,7 @@ function oneWay(n: Network, from: Device, dest: string, v6: boolean, learn: bool
     const hop = findIP(n, next, v6);
     if (!hop)
       return { ok: false, message: `${current.id}: next hop ${next || '(unset)'} does not exist.`, path };
-    const frame = l2(n, current, out, hop.d, hop.p, learn);
+    const frame = l2(n, current, out, hop.d, hop.p, learn, observe);
     if (!frame)
       return {
         ok: false,
@@ -333,6 +387,34 @@ function oneWay(n: Network, from: Device, dest: string, v6: boolean, learn: bool
     current = hop.d;
   }
   return { ok: false, message: 'TTL expired.', path };
+}
+// Uses the same forwarding decisions as ping, collecting the selected physical
+// request AND return paths. Inspection runs on a clone and never earns progress.
+export function traceEcho(network: Network, source: string, destination: string) {
+  const n = clone(network),
+    requestHops: FrameHop[] = [],
+    replyHops: FrameHop[] = [];
+  const validation = ping(n, source, destination, false),
+    src = getDevice(n, source);
+  const v6 = destination.includes(':');
+  if (!src || (v6 ? ipv6Number(destination) === null : ipNumber(destination) === null))
+    return {
+      request: validation,
+      requestHops,
+      replyHops,
+      sourceAddress: '',
+      target: '',
+      reply: undefined as Result | undefined,
+    };
+  const request = oneWay(n, src, destination, v6, false, (h) => requestHops.push(h));
+  const target = findIP(n, destination, v6);
+  const p = src.ports.find((p) => live(n, src, p) && (v6 ? p.ipv6 : p.ip));
+  const sourceAddress = p ? (v6 ? p.ipv6 : p.ip) : '';
+  const reply =
+    request.ok && target && sourceAddress
+      ? oneWay(n, target.d, sourceAddress, v6, false, (h) => replyHops.push(h))
+      : undefined;
+  return { request, reply, requestHops, replyHops, sourceAddress, target: target?.d.id || '' };
 }
 export function ping(n: Network, source: string, destination: string, learn = true): Result {
   const src = getDevice(n, source);

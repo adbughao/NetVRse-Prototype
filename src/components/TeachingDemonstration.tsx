@@ -4,6 +4,7 @@ import { currentTeaching } from '../engine/teachingConversation';
 import { WindowFrame } from './WindowFrame';
 import { Portrait } from './Portrait';
 import { EarlierSkills } from './EarlierSkills';
+import { LearningText, ResultNotes } from './LearningText';
 export function TeachingDemonstration() {
   const s = useGame(),
     d = useTeachingDemo(),
@@ -24,7 +25,7 @@ export function TeachingDemonstration() {
       <EarlierSkills />
       {!d.active ? (
         <>
-          <p style={{ whiteSpace: 'pre-line' }}>{currentTeaching(s)?.text}</p>
+          <LearningText text={currentTeaching(s)?.text || ''} />
           <p>
             First, watch me solve this work order using the actual devices, cables, console and Command
             Generator. I’ll explain each action and show what changes. Then I’ll restore the starting network
@@ -38,17 +39,14 @@ export function TeachingDemonstration() {
             Demonstration step {Math.max(1, d.index)} of {d.steps.length}
           </small>
           <h3>{step?.label || 'Ready to demonstrate'}</h3>
-          <p style={{ whiteSpace: 'pre-line' }}>
-            <b>SIGNAL:</b>{' '}
-            {step?.explanation || 'Click Next demonstration step and watch the real interface.'}
-          </p>
-          <pre style={{ whiteSpace: 'pre-wrap' }} role="status">
-            {d.result}
-          </pre>
+          <LearningText
+            text={step?.explanation || 'Click Next demonstration step and watch the real interface.'}
+          />
+          <ResultNotes text={d.result} status />
           {!d.playing && d.steps[d.index] && (
             <details open>
               <summary>Before the next action: {d.steps[d.index].label}</summary>
-              <p style={{ whiteSpace: 'pre-line' }}>{d.steps[d.index].explanation}</p>
+              <LearningText text={d.steps[d.index].explanation} />
             </details>
           )}
           <div className="chips">

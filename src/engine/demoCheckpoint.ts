@@ -109,8 +109,51 @@ export function checkpointResult(before: Checkpoint, after: Checkpoint) {
       'saved',
     ] as const;
     const changed = fields.filter((k) => JSON.stringify(prev[k]) !== JSON.stringify(d[k]));
-    for (const field of changed)
-      changes.push(`${d.id} ${field}: ${JSON.stringify(prev[field])} → ${JSON.stringify(d[field])}`);
+    const show = (v: unknown) =>
+      v === '' || v === undefined
+        ? '(empty)'
+        : Array.isArray(v)
+          ? v.join(', ')
+          : typeof v === 'object'
+            ? JSON.stringify(v)
+            : String(v);
+    for (const field of changed) {
+      if (field === 'ports') {
+        for (const port of d.ports) {
+          const old = prev.ports.find((p) => p.id === port.id);
+          if (!old) {
+            changes.push(`${d.id} / ${port.id}: logical interface created.`);
+            continue;
+          }
+          for (const key of Object.keys(port) as (keyof typeof port)[])
+            if (JSON.stringify(port[key]) !== JSON.stringify(old[key]))
+              changes.push(`${d.id} / ${port.id} — ${key}: ${show(old[key])} → ${show(port[key])}.`);
+        }
+      } else if (field === 'routes' || field === 'routes6') {
+        for (const route of d[field])
+          if (!prev[field].some((r) => JSON.stringify(r) === JSON.stringify(route)))
+            changes.push(`${d.id}: route added — ${route.network} / ${route.mask}, next hop ${route.via}.`);
+        for (const route of prev[field])
+          if (!d[field].some((r) => JSON.stringify(r) === JSON.stringify(route)))
+            changes.push(`${d.id}: route removed — ${route.network} / ${route.mask}, next hop ${route.via}.`);
+      } else if (field === 'records') {
+        for (const name of new Set([...Object.keys(prev.records), ...Object.keys(d.records)]))
+          if (prev.records[name] !== d.records[name])
+            changes.push(`${d.id}: DNS ${name}: ${show(prev.records[name])} → ${show(d.records[name])}.`);
+      } else if (field === 'pool') {
+        for (const key of ['network', 'mask', 'gateway', 'dns', 'excluded'] as const)
+          if (JSON.stringify(prev.pool?.[key]) !== JSON.stringify(d.pool?.[key]))
+            changes.push(`${d.id} DHCP ${key}: ${show(prev.pool?.[key])} → ${show(d.pool?.[key])}.`);
+        for (const mac of new Set([
+          ...Object.keys(prev.pool?.leases || {}),
+          ...Object.keys(d.pool?.leases || {}),
+        ]))
+          if (prev.pool?.leases[mac] !== d.pool?.leases[mac])
+            changes.push(
+              `${d.id} DHCP lease ${mac}: ${show(prev.pool?.leases[mac])} → ${show(d.pool?.leases[mac])}.`,
+            );
+      } else changes.push(`${d.id} ${field}: ${show(prev[field])} → ${show(d[field])}.`);
+    }
   }
   for (const [id, c] of Object.entries(b.console || {})) {
     const old = a.console?.[id];

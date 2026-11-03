@@ -7,6 +7,7 @@ import { useTeachingDemo, demonstrationEvent } from '../engine/teachingDemo';
 import { TeachingDemonstration } from './TeachingDemonstration';
 import { useWindows } from '../windows';
 import { EarlierSkills } from './EarlierSkills';
+import { LearningText, ActionSteps } from './LearningText';
 export function TeachingConversation() {
   useWindows();
   const demonstration = useTeachingDemo();
@@ -33,11 +34,11 @@ export function TeachingConversation() {
       {line ? (
         <>
           <Portrait speaker={line.speaker} size={64} />
-          <p style={{ whiteSpace: 'pre-line' }}>{line.text}</p>
+          <LearningText text={line.text} />
           {line.objective && <b>Current objective: {line.objective}</b>}
           {s.level === 'L01' && <small>L01 hands-on lab v2 · every action is taught separately</small>}
           <h3>Do this now</h3>
-          <pre style={{ whiteSpace: 'pre-wrap' }}>{line.action}</pre>
+          <ActionSteps text={line.action} />
           <p role="status">
             {line.valid(s)
               ? line.result
@@ -80,8 +81,8 @@ export function TeachingConversation() {
             .map((x) => (
               <article key={x.id}>
                 <b>{x.speaker}</b>
-                <p>{x.text}</p>
-                <pre style={{ whiteSpace: 'pre-wrap' }}>{x.action}</pre>
+                <LearningText text={x.text} />
+                <ActionSteps text={x.action} />
                 <p>{x.result}</p>
               </article>
             ))}
