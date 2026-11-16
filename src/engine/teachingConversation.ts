@@ -5,7 +5,7 @@ import { checks } from './gameplay';
 import { useWindows } from '../windows';
 import { ping } from './network';
 import { l01Dialogue } from './l01Dialogue';
-import { operationTopics, formatMeaning, introductionTopics, commandParameters } from './lessonMeaning';
+import { operationTopics, formatMeaningForLevel, introductionTopics, commandParameters } from './lessonMeaning';
 export interface TeachingLine {
   topics?: string[];
   objective?: string;
@@ -26,7 +26,7 @@ function explainLines(lines: TeachingLine[], level: string) {
     return {
       ...line,
       topics,
-      text: `${line.text}\n\n${commandParameters(line.action)}${formatMeaning(topics)}`,
+      text: `${line.text}\n\n${commandParameters(line.action)}${formatMeaningForLevel(topics, level)}`,
     };
   });
 }
@@ -350,6 +350,50 @@ export function teachingLines(level: string): TeachingLine[] {
         ),
       w.client,
     );
+  const packetClients = gold.devices.filter((d) => d.kind === 'pc' && d.ports.some((p) => p.ip));
+  if (packetClients.length >= 2) {
+    const packetSource = packetClients[0],
+      packetTarget = packetClients[1],
+      packetIP = packetTarget.ports.find((p) => p.ip)!.ip,
+      packetFocus: Record<string, string> = {
+        L01: 'A PDU is the simulator’s inspectable unit of network data. We will watch an ICMP message become an IP packet and an Ethernet frame on the local link.',
+        L02: 'This journey makes MAC learning visible. The end-to-end IP addresses stay the same while the switch forwards the local Ethernet frame toward the learned port.',
+        L03: 'This is the important router boundary: the destination IP stays the same, but the router removes the incoming Ethernet frame and creates a new outgoing frame for the next link.',
+        L04: 'IPv6 uses a different address family and ICMPv6 message types. Compare the 128-bit IPv6 addresses with the local frame on each link.',
+        L05: 'The PDU panel is an ICMP/IP journey, not a TCP session. A successful ping proves an IP path; it does not prove DNS, HTTP or a TCP application is working.',
+        L06: 'Use the packet journey as evidence: identify the last successful hop, then separate a physical, IP, service or return-path hypothesis.',
+        L07: 'Inspect the wire tag. A trunk frame can carry an 802.1Q VLAN tag, while the end-to-end IP packet still targets the same destination.',
+        L08: 'Compare the selected path with the redundant topology. The packet journey shows the path that is currently usable; it does not replace STP or EtherChannel checks.',
+        L09: 'A packet journey can show an IP path, but wireless association and port security decide whether the endpoint is admitted before that path exists.',
+        L10: 'Watch each router choose a next hop. Every routed hop creates a new local Ethernet frame while the end-to-end IP destination remains unchanged.',
+        L11: 'Use the PDU journey for IP evidence, then test DHCP and DNS separately. A packet path alone cannot prove that a lease or name record is correct.',
+        L12: 'For integrated troubleshooting, follow the packet until the first failed event, record that evidence, repair one fault, then replay the journey to verify the change.',
+      };
+    add(
+      'SIGNAL',
+      packetFocus[level] || 'We will use the packet simulator to observe how data moves through this level’s topology.',
+      'Open Tool Tablet → Send PDU / Simulation. This is the packet-reading laboratory for the next three actions.',
+      'The PDU window is open. Read the source, destination and event timeline before sending anything.',
+      (s) => s.events.includes('pdu'),
+      packetSource.id,
+    );
+    add(
+      'SIGNAL',
+      `Choose ${packetSource.id} as the source and ${packetIP} as the destination. Send PDU. An ICMP echo request is carried directly inside IP; this simulator intentionally shows no TCP or UDP header for ping.`,
+      `In the PDU window select source ${packetSource.id}, enter destination ${packetIP}, then click Send PDU.`,
+      'The simulator created an ICMP request and its return record from the live topology.',
+      (s) => s.events.includes(`pdu-sent:${level}`),
+      packetSource.id,
+    );
+    add(
+      'KORI',
+      'Now read the journey one event at a time. At a switch, the local Ethernet frame is forwarded. At a router, the old frame is removed and a new local frame is created; the end-to-end IP addresses remain the same.',
+      'Pause the PDU if needed. Click Next event through the request and reply until the final event, then open one hop with Inspect device. Compare IP addresses, MAC addresses, medium and VLAN tag.',
+      'You inspected the complete request and reply journey. You can explain the data name at each layer and identify where a router re-encapsulates it.',
+      (s) => s.events.includes(`pdu-complete:${level}`),
+      packetSource.id,
+    );
+  }
   const communication = gold.devices
     .filter((d) => d.kind === 'pc')
     .flatMap((a) =>

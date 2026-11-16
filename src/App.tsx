@@ -27,6 +27,7 @@ import { SubnetWorkspace, NumberWorkspace, GuidedExperiments } from './component
 import { World } from './components/World';
 import { Portrait } from './components/Portrait';
 import { DevicePanel } from './components/DevicePanel';
+import { MasterLevelGuide } from './components/MasterLevelGuide';
 import { cast, character } from './content/cast';
 import { checks, score } from './engine/gameplay';
 import { linkUp, getPort, getDevice, ping, clone } from './engine/network';
@@ -50,6 +51,7 @@ const titles: Record<string, string> = {
   professor: 'Guided Professor View',
   work: 'Work Order Board',
   cast: 'Registry Directory',
+  guide: 'Professor Master Level Guide',
 };
 const tools: { id: Panel; icon: string; title: string; description: string }[] = [
   {
@@ -72,6 +74,12 @@ const tools: { id: Panel; icon: string; title: string; description: string }[] =
   { id: 'history', icon: '◷', title: 'Conversations', description: 'Every line you have read' },
   { id: 'archive', icon: '◇', title: 'Story Archive', description: 'Scenes and discoveries' },
   { id: 'cast', icon: '♙', title: 'Registry', description: 'Meet the citizens of NetVRse' },
+  {
+    id: 'guide',
+    icon: '☷',
+    title: 'Professor Master Guide',
+    description: 'Every level’s script, actions, answers and checks',
+  },
 ];
 export default function App() {
   const s = useGame();
@@ -593,7 +601,7 @@ function PanelContent({
           </button>
           <div className="tool-grid">
             {tools
-              .filter((t) => t.id !== 'pdu' || s.mode === 'freeplay')
+              .filter((t) => t.id !== 'pdu' || s.mode === 'freeplay' || s.teachingPreview || teachingActive(s))
               .map((t) => (
                 <button key={t.id} onClick={() => s.open(t.id)}>
                   <i>{t.icon}</i>
@@ -630,6 +638,8 @@ function PanelContent({
       return <Archive />;
     case 'cast':
       return <Registry />;
+    case 'guide':
+      return <MasterLevelGuide />;
     case 'chapters':
       return <ChapterSelect />;
     case 'professor':
@@ -1136,6 +1146,11 @@ function Professor() {
         Play scene
       </button>
       <div className="divider" />
+      <h3>Professor master key</h3>
+      <p>Open the complete, color-coded level script without having to play every chapter in order.</p>
+      <button className="primary" onClick={() => s.open('guide')}>
+        Open master level guide
+      </button>
       <h3>Network demonstration</h3>
       <button disabled={level === 'L00'} onClick={() => previewTeaching(level)}>
         Preview guided teaching dialogue

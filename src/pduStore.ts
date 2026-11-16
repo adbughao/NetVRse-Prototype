@@ -28,7 +28,7 @@ export const usePdu = create<PduState>((set, get) => {
   };
   const record = () => get().records.find((r) => r.id === get().active);
   const allowed = () =>
-    useGame.getState().mode === 'freeplay' &&
+    ['freeplay', 'student', 'professor'].includes(useGame.getState().mode) &&
     useGame.getState().screen === 'game' &&
     record()?.snapshot === useGame.getState().network;
   const schedule = () => {
@@ -43,7 +43,7 @@ export const usePdu = create<PduState>((set, get) => {
     playing: false,
     startedAt: 0,
     send: (source, destination) => {
-      if (useGame.getState().mode !== 'freeplay' || useGame.getState().screen !== 'game') return;
+      if (!['freeplay', 'student', 'professor'].includes(useGame.getState().mode) || useGame.getState().screen !== 'game') return;
       halt();
       const r = createPdu(useGame.getState().network, source, destination.trim(), `PDU-${++serial}`);
       set({
@@ -54,6 +54,8 @@ export const usePdu = create<PduState>((set, get) => {
         playing: true,
         startedAt: Date.now(),
       });
+      const game = useGame.getState();
+      if (game.mode !== 'freeplay') game.event(`pdu-sent:${game.level}`);
       schedule();
     },
     next: () => {
@@ -71,6 +73,9 @@ export const usePdu = create<PduState>((set, get) => {
         playing,
         startedAt: Date.now(),
       });
+      const game = useGame.getState();
+      if (game.mode !== 'freeplay') game.event(`pdu-inspected:${game.level}`);
+      if (game.mode !== 'freeplay' && index === r.events.length - 1) game.event(`pdu-complete:${game.level}`);
       if (playing) schedule();
     },
     previous: () => {
@@ -115,6 +120,9 @@ export const usePdu = create<PduState>((set, get) => {
       if (r) {
         const position = Math.max(0, Math.min(index, r.events.length - 1));
         set({ playing: false, index: position, positions: { ...get().positions, [r.id]: position } });
+        const game = useGame.getState();
+        if (game.mode !== 'freeplay') game.event(`pdu-inspected:${game.level}`);
+        if (game.mode !== 'freeplay' && position === r.events.length - 1) game.event(`pdu-complete:${game.level}`);
       }
     },
   };

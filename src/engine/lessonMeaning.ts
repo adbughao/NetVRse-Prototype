@@ -257,6 +257,24 @@ export const formatMeaning = (ids: string[]) =>
     })
     .join('\n\n');
 
+/**
+ * A level gives a full definition/meaning/why card only for concepts first
+ * introduced there. Earlier skills remain visible as a concise prerequisite
+ * reminder; their detailed card is available from Earlier Skills instead of
+ * being re-taught word-for-word in every later demonstration.
+ */
+export const formatMeaningForLevel = (ids: string[], level: string) =>
+  [...new Set(ids)]
+    .map((id) => {
+      const m = meanings[id];
+      if (!m) return '';
+      if (m.level === level)
+        return `SIGNAL — ${m.name}\nDefinition: ${m.definition}\nMeaning: ${m.meaning}\nWhy we do it: ${m.why}`;
+      return `SIGNAL — Earlier skill: ${m.name}\nYou first learned this in ${m.level}. This level uses it as a prerequisite, so watch the exact current device, value and result; its full beginner lesson is available under Review earlier skills.`;
+    })
+    .filter(Boolean)
+    .join('\n\n');
+
 export function operationTopics(action: string, level: string): string[] {
   let text = action.toLowerCase();
   // Bulk interface demos must explain the fields they actually change, rather than
@@ -326,7 +344,7 @@ export function explainOperation(action: string, level: string) {
   if (/^Select .+ in .+ Command Generator/.test(action))
     specific =
       'This action selects a command template and parameter values; it does not change the network yet.\n\n';
-  return specific + commandParameters(action) + formatMeaning(topics);
+  return specific + commandParameters(action) + formatMeaningForLevel(topics, level);
 }
 export function commandParameters(action: string) {
   const route = action.match(/\bip route (\S+) (\S+) (\S+)/i);

@@ -51,6 +51,7 @@ export type Panel =
   | 'professor'
   | 'work'
   | 'cast'
+  | 'guide'
   | null;
 export type Mode = 'student' | 'professor' | 'freeplay';
 const settingsSchema = z.object({

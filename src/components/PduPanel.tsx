@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useGame } from '../store';
 import { usePdu } from '../pduStore';
 import { useWindows } from '../windows';
+import { teachingActive } from '../engine/teachingConversation';
 import type { FrameHop } from '../engine/network';
 import type { PduEvent } from '../engine/pdu';
 function FrameFields({ title, frame }: { title: string; frame?: FrameHop }) {
@@ -27,6 +28,20 @@ function FrameFields({ title, frame }: { title: string; frame?: FrameHop }) {
         <dt>Wire tag</dt>
         <dd>{frame.tag === null ? 'Untagged' : `802.1Q VLAN ${frame.tag}`}</dd>
       </dl>
+    </section>
+  );
+}
+function LayerStack({ event }: { event: PduEvent }) {
+  const ipv6 = event.sourceIP.includes(':') || event.destinationIP.includes(':');
+  return (
+    <section className="pdu-layer-stack" aria-label="TCP IP layer reading">
+      <b>READ THE DATA NAME AT EACH TCP/IP LAYER</b>
+      <div className="pdu-layer application"><strong>Application</strong><span>Ping diagnostic message · echo {event.phase}</span></div>
+      <div className="pdu-layer transport"><strong>Transport</strong><span>No TCP/UDP header: ICMP is carried directly by IP</span></div>
+      <div className="pdu-layer internet"><strong>Internet</strong><span>{ipv6 ? 'IPv6 / ICMPv6 packet' : 'IPv4 / ICMP packet'} · {event.sourceIP || 'unassigned'} → {event.destinationIP}</span></div>
+      <div className="pdu-layer access"><strong>Network access</strong><span>Ethernet frame · local source/destination MAC · {event.inFrame?.tag == null ? 'untagged' : `802.1Q VLAN ${event.inFrame.tag}`}</span></div>
+      <div className="pdu-layer physical"><strong>Physical</strong><span>{event.inFrame?.medium || event.outFrame?.medium || 'link medium'} · one hop at a time</span></div>
+      <small>At a switch, the frame is forwarded locally. At a router, the IP packet continues but the old frame is removed and a new frame is built for the next link.</small>
     </section>
   );
 }
@@ -78,6 +93,7 @@ export function PduEventView({ event }: { event: PduEvent }) {
           <dd>No TCP/UDP header — ICMP is carried directly by IP.</dd>
         </dl>
       </section>
+      <LayerStack event={event} />
       <FrameFields title="Inbound link frame" frame={event.inFrame} />
       <FrameFields title="Outbound link frame" frame={event.outFrame} />
       {event.inFrame && event.outFrame && event.inFrame.sourceMAC !== event.outFrame.sourceMAC && (
@@ -94,7 +110,7 @@ export function PduRuntime() {
     p = usePdu();
   useEffect(() => {
     const r = p.records.find((r) => r.id === p.active);
-    if (s.mode !== 'freeplay' || s.screen !== 'game' || (r && r.snapshot !== s.network)) p.pause();
+    if (!['freeplay', 'student', 'professor'].includes(s.mode) || s.screen !== 'game' || (r && r.snapshot !== s.network)) p.pause();
   }, [s.mode, s.screen, s.network, p.active, p.records, p.pause]);
   return null;
 }
@@ -140,11 +156,10 @@ export function PduPanel() {
     activeSource = s.network.devices.some((d) => d.id === source)
       ? source
       : s.network.devices.find((d) => d.kind === 'pc')?.id || s.network.devices[0]?.id || '';
-  if (s.mode !== 'freeplay')
-    return <p>PDU simulation is available in Freeplay. It does not affect student missions.</p>;
+  const teaching = s.mode === 'professor' || teachingActive(s);
   return (
     <section className="pdu-panel">
-      <h3>Send PDU · ICMP simulation</h3>
+      <h3>Send PDU · ICMP packet journey {teaching ? '· Guided lesson' : ''}</h3>
       <p>
         A PDU is a unit of network data. Send an echo request, watch the envelope cross the real topology, and
         inspect the packet and link frames at each device.
@@ -228,6 +243,7 @@ export function PduPanel() {
         This traces the simulator’s selected forwarding path, including the independently checked return path.
         It does not simulate every flooded frame, electrical signal or hardware timer.
       </p>
+      {teaching && <p className="pdu-teaching-note"><b>Guided reading:</b> step through every event. At each hop, compare the unchanged end-to-end IP addresses with the local Ethernet MAC addresses. A router creates a new frame; a switch forwards the existing local frame.</p>}
     </section>
   );
 }
