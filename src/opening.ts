@@ -25,28 +25,45 @@ export const useOpening = create<{
     }
   },
 }));
+let transitionTimers: number[] = [];
+let transitionGeneration = 0;
+export function cancelTransition() {
+  transitionGeneration += 1;
+  transitionTimers.forEach((timer) => window.clearTimeout(timer));
+  transitionTimers = [];
+  useOpening.setState({ busy: false, fade: false, tunnel: false });
+}
 export function transition(run: () => void, sleep = false) {
   if (useOpening.getState().busy) return;
+  const generation = ++transitionGeneration;
+  transitionTimers.forEach((timer) => window.clearTimeout(timer));
+  transitionTimers = [];
   useWindows.getState().closeForTravel();
   useOpening.setState({ busy: true, fade: true });
-  setTimeout(
+  const first = window.setTimeout(
     () => {
+      if (generation !== transitionGeneration) return;
       if (sleep) {
         run();
         useOpening.setState({ fade: false, busy: false });
       } else {
         useOpening.setState({ tunnel: true, fade: false });
-        setTimeout(() => {
+        const second = window.setTimeout(() => {
+          if (generation !== transitionGeneration) return;
           useOpening.setState({ fade: true });
-          setTimeout(() => {
+          const third = window.setTimeout(() => {
+            if (generation !== transitionGeneration) return;
             run();
             useOpening.setState({ tunnel: false, fade: false, busy: false });
           }, 1400);
+          transitionTimers.push(third);
         }, 3200);
+        transitionTimers.push(second);
       }
     },
     sleep ? 6500 : 1400,
   );
+  transitionTimers.push(first);
 }
 export function toolsAvailable(mode: string, scene: string, line: number) {
   return (

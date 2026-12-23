@@ -355,6 +355,8 @@ export function teachingLines(level: string): TeachingLine[] {
     const packetSource = packetClients[0],
       packetTarget = packetClients[1],
       packetIP = packetTarget.ports.find((p) => p.ip)!.ip,
+      osiBridge =
+        'OSI bridge: OSI Application, Presentation and Session are grouped into the TCP/IP Application layer; OSI Transport maps to TCP/IP Transport; OSI Network maps to Internet; OSI Data Link maps to Network access; OSI Physical maps to Physical. We use the practical TCP/IP names for the simulator and keep the OSI names as a learning map.',
       packetFocus: Record<string, string> = {
         L01: 'A PDU is the simulator’s inspectable unit of network data. We will watch an ICMP message become an IP packet and an Ethernet frame on the local link.',
         L02: 'This journey makes MAC learning visible. The end-to-end IP addresses stay the same while the switch forwards the local Ethernet frame toward the learned port.',
@@ -371,7 +373,7 @@ export function teachingLines(level: string): TeachingLine[] {
       };
     add(
       'SIGNAL',
-      packetFocus[level] || 'We will use the packet simulator to observe how data moves through this level’s topology.',
+      `${packetFocus[level] || 'We will use the packet simulator to observe how data moves through this level’s topology.'}\n\n${osiBridge}`,
       'Open Tool Tablet → Send PDU / Simulation. This is the packet-reading laboratory for the next three actions.',
       'The PDU window is open. Read the source, destination and event timeline before sending anything.',
       (s) => s.events.includes('pdu'),

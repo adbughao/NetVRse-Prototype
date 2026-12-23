@@ -96,12 +96,13 @@ it('playback steps, pauses, preserves individual PDU positions and stops on topo
   pdu.getState().next();
   expect(pdu.getState().index).toBe(1);
 });
-it('PDU controls are unavailable to student/professor modes and do not create student awards', () => {
+it('PDU teaching is available in guided student/professor modes without creating student awards', () => {
   game.getState().start('professor', 'L01');
   pdu.getState().send('PC-01', '192.168.1.20');
-  expect(pdu.getState().records).toHaveLength(0);
+  expect(pdu.getState().records).toHaveLength(1);
+  expect(game.getState().events).toContain('pdu-sent:L01');
   game.setState({ mode: 'student' });
   pdu.getState().send('PC-01', '192.168.1.20');
-  expect(pdu.getState().records).toHaveLength(0);
+  expect(pdu.getState().records).toHaveLength(2);
   expect(memory.get('netvrse-new-save-student')).toBeUndefined();
 });

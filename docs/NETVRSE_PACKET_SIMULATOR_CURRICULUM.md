@@ -17,6 +17,18 @@ This addendum is synchronized with the guided teaching flow and the live PDU sim
 6. SIGNAL explains the result. A switch forwards a local frame; a router removes the incoming frame and creates a new frame for the next link while the end-to-end IP destination remains unchanged.
 7. Only after the complete request/reply timeline is inspected does the guided dialogue unlock the next practical action.
 
+## OSI bridge inside every L01-L12 packet lesson
+
+The simulator uses practical TCP/IP names, while SIGNAL explicitly maps them to OSI terminology:
+
+- OSI 7-5 Application, Presentation and Session -> TCP/IP Application.
+- OSI 4 Transport -> TCP/IP Transport.
+- OSI 3 Network -> TCP/IP Internet.
+- OSI 2 Data Link -> TCP/IP Network access.
+- OSI 1 Physical -> TCP/IP Physical.
+
+The student reads this mapping in the PDU event view after stepping through the packet. It is a vocabulary bridge, not a second configuration system.
+
 ## Level progression
 
 | Level | Packet lesson focus | What is new | What is review-only |

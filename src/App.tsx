@@ -27,6 +27,8 @@ import { SubnetWorkspace, NumberWorkspace, GuidedExperiments } from './component
 import { World } from './components/World';
 import { Portrait } from './components/Portrait';
 import { DevicePanel } from './components/DevicePanel';
+import { CourseDemoOverlay } from './components/CourseDemoOverlay';
+import { useCourseDemo } from './engine/courseDemo';
 import { MasterLevelGuide } from './components/MasterLevelGuide';
 import { cast, character } from './content/cast';
 import { checks, score } from './engine/gameplay';
@@ -126,6 +128,7 @@ export default function App() {
     >
       <World />
       <DemoControls />
+      <CourseDemoOverlay />
       {s.screen === 'game' && !s.scene.startsWith('P2-') && <TravelOverlay />}
       {s.screen === 'menu' ? (
         <MainMenu />
@@ -186,7 +189,7 @@ export default function App() {
   );
 }
 function MainMenu() {
-  const s = useGame();
+  const s = useGame(), course = useCourseDemo();
   return (
     <div className="main-menu">
       <header>
@@ -226,6 +229,10 @@ function MainMenu() {
           </button>
           <button onClick={() => s.start('freeplay', 'L00')}>
             Freeplay sandbox <span>→</span>
+          </button>
+          <button className="course-demo-menu" onClick={course.start}>
+            Watch full professor course demo <span>▶</span>
+            <small>All levels, captions, controls and Freeplay showcase</small>
           </button>
         </div>
       </div>

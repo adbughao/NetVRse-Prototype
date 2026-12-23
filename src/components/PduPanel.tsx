@@ -42,6 +42,7 @@ function LayerStack({ event }: { event: PduEvent }) {
       <div className="pdu-layer access"><strong>Network access</strong><span>Ethernet frame · local source/destination MAC · {event.inFrame?.tag == null ? 'untagged' : `802.1Q VLAN ${event.inFrame.tag}`}</span></div>
       <div className="pdu-layer physical"><strong>Physical</strong><span>{event.inFrame?.medium || event.outFrame?.medium || 'link medium'} · one hop at a time</span></div>
       <small>At a switch, the frame is forwarded locally. At a router, the IP packet continues but the old frame is removed and a new frame is built for the next link.</small>
+      <div className="pdu-osi-map"><strong>OSI learning map</strong><span>OSI 7-5 Application / Presentation / Session → TCP/IP Application</span><span>OSI 4 Transport → TCP/IP Transport</span><span>OSI 3 Network → TCP/IP Internet</span><span>OSI 2 Data Link → TCP/IP Network access</span><span>OSI 1 Physical → TCP/IP Physical</span></div>
     </section>
   );
 }
